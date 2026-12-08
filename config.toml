@@ -17,6 +17,12 @@ calibrate = false
 [week]
 target = 3
 
+# The target from a given Monday on; a week before the first date here keeps `target`, so
+# weeks already scored are not rescored (Max, 2026-12-08: "increase the number of workout
+# bubbles per week to 5").
+[week.target_from]
+2026-12-07 = 5
+
 [sleep]
 target_hours = 7.0
 # A night shown as more than this is over the band: yellow on the frame and not a sleep win

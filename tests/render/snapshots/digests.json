@@ -197,7 +197,7 @@
   },
   "travel__health-delayed__alive__off/week": {
     "frames": 1,
-    "sha256": "779d5ed1ac888af391d1484264135388a6c8afddb11bc168c3f06531d14af669"
+    "sha256": "3a19a63530abbc2740a2224f9745ef10edc928911bf5b1bf5bc98341528d3a03"
   },
   "travel__sleep-missing__never-started__peak/books": {
     "frames": 5,
@@ -217,7 +217,7 @@
   },
   "travel__sleep-missing__never-started__peak/week": {
     "frames": 1,
-    "sha256": "ff3a7926df9f3e64d739b60ea62296f917762d49595e1c70d97c711f8b65e348"
+    "sha256": "46d01f54df3a08436926a0446a87f687e164f561eb4331157c37933cdd798f4f"
   },
   "travel__workout-without-hr__broken-last-week__off/books": {
     "frames": 7,

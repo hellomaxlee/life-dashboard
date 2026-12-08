@@ -144,6 +144,7 @@ def draw_ring(
 
 
 PLANET_MIN_RADIUS = 5
+SMALL_PLANET_RADIUS = 4
 PLANET_GROW = 1
 PLANET_GAP = 4
 
@@ -152,14 +153,19 @@ def draw_planet(frame: Frame, cx: int, cy: int, radius: int, color: Color, index
     """A weekly dot as a small world: the dot's own colour, a night side to the lower right,
     a glint to the upper left, and two bands in the next colour of the family, set a row
     lower on every second planet so neighbours differ. No ring: beside its neighbours it read
-    as stray white dashes (display audit, 2026-11-15). Under PLANET_MIN_RADIUS it is the plain
-    disc: no room for detail."""
+    as stray white dashes (display audit, 2026-11-15). At SMALL_PLANET_RADIUS, the size of
+    five to a row (Max, 2026-12-08: "make the five dots planets again"), it keeps the night
+    side, one band and a one-LED glint. Under that it is the plain disc: no room for detail."""
     draw_disc(frame, cx, cy, radius, color)
-    if radius < PLANET_MIN_RADIUS:
+    if radius < SMALL_PLANET_RADIUS:
         return
+    small = radius < PLANET_MIN_RADIUS
     pixels = frame.load()
     band = WHEEL[(WHEEL.index(color) + 1) % len(WHEEL)] if color in WHEEL else WHITE
-    rows = (-2, 2) if index % 2 == 0 else (-3, 1)
+    if small:
+        rows: tuple[int, ...] = (1,) if index % 2 == 0 else (0,)
+    else:
+        rows = (-2, 2) if index % 2 == 0 else (-3, 1)
     for dy in range(-radius, radius + 1):
         for dx in range(-radius, radius + 1):
             x, y = cx + dx, cy + dy
@@ -170,7 +176,7 @@ def draw_planet(frame: Frame, cx: int, cy: int, radius: int, color: Color, index
                 tone = dim(tone, 0.5)
             pixels[x, y] = tone
     glint = radius // 2
-    for dx in (0, 1):
+    for dx in (0,) if small else (0, 1):
         pixels[cx - glint + dx, cy - glint] = WHITE
 
 
@@ -295,9 +301,9 @@ def _week_frame(view: DayView, now: datetime) -> Frame:
 
 
 def render_week(view: DayView, now: datetime) -> Clip:
-    """Three planets on the weekday's ground (an unearned one is an empty orbit), the weeks-hit
-    streak under them, the Claude usage bar at the bottom. No stars: beside the streak line
-    they read as stray marks (Max, 2026-11-15).
+    """One planet per target workout on the weekday's ground (an unearned one is an empty
+    orbit), the weeks-hit streak under them, the Claude usage bar at the bottom. No stars:
+    beside the streak line they read as stray marks (Max, 2026-11-15).
     A still even when the usage reading is stale: amber dot, amber age line."""
     return still(_week_frame(view, now))
 

@@ -362,7 +362,7 @@ def compute_rows(
     ]
     weeks = week_rows(
         week_inputs,
-        settings.week_target,
+        settings.week_target_for,
         now,
         inputs.pushes_utc,
         settings.metrics.week_close_grace_hours,

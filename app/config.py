@@ -4,6 +4,7 @@ import os
 import re
 import tomllib
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -172,6 +173,16 @@ class Settings:
     metrics: MetricsConfig = MetricsConfig()
     city: CityConfig = CityConfig()
     judge_model: str = ""
+    week_target_from: tuple[tuple[date, int], ...] = ()
+
+    def week_target_for(self, week_start: date) -> int:
+        """The weekly target for the week starting `week_start`: the latest
+        `[week.target_from]` entry on or before it, else `week_target`."""
+        target = self.week_target
+        for since, value in self.week_target_from:
+            if since <= week_start:
+                target = value
+        return target
 
 
 def _resolve(path_str: str) -> Path:
@@ -215,6 +226,25 @@ def _flag(key: str, value: object) -> bool:
     if not isinstance(value, bool):
         raise _fail(key, value, "true or false (no quotes)")
     return value
+
+
+def _week_targets(value: object) -> tuple[tuple[date, int], ...]:
+    key = "week.target_from"
+    if not isinstance(value, dict):
+        raise _fail(key, value, "a table of Monday = workouts")
+    out = []
+    for since, target in value.items():
+        whole = isinstance(target, int) and not isinstance(target, bool) and target >= 1
+        try:
+            monday = date.fromisoformat(str(since))
+        except ValueError:
+            monday = None
+        if monday is None or monday.weekday() != 0 or not whole:
+            raise _fail(
+                f"{key}.{since}", target, "a Monday (YYYY-MM-DD) = a whole number of workouts"
+            )
+        out.append((monday, target))
+    return tuple(sorted(out))
 
 
 def _books_targets(value: object) -> tuple[tuple[int, int], ...]:
@@ -390,6 +420,7 @@ def load_settings(config_path: Path | None = None) -> Settings:
             calibrate=_flag("workout.calibrate", raw["workout"].get("calibrate", True)),
         ),
         week_target=int(raw["week"]["target"]),
+        week_target_from=_week_targets(raw["week"].get("target_from", {})),
         sleep_target_hours=float(raw["sleep"]["target_hours"]),
         sleep_max_hours=float(raw["sleep"]["max_hours"]),
         books=BooksConfig(

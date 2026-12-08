@@ -335,7 +335,7 @@ def build_payload(conn: sqlite3.Connection, settings: Settings, shown_day: str) 
     block = _day_block(day_row, title)
     if block["workout_minutes"] is None and (block["workout_count"] or 0) > 0:
         block["workout_minutes"] = _workout_minutes(conn, day.isoformat(), settings.home_tz)
-    week = _week_block(week_row, previous, settings.week_target, relation)
+    week = _week_block(week_row, previous, settings.week_target_for(monday), relation)
     cell = classify(day_row, week_row, previous, before)
 
     data: dict[str, Any] = {

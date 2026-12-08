@@ -14,6 +14,7 @@ re-opens and re-scores the week.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
@@ -62,7 +63,7 @@ def week_closed(
 
 def week_rows(
     weeks: list[WeekInput],
-    target: int,
+    target_for: Callable[[date], int],
     now: datetime,
     pushes_utc: list[datetime],
     grace_hours: float,
@@ -74,6 +75,7 @@ def week_rows(
     for week in weeks:
         ends = sorted(week.quality_ends_utc)
         count = len(ends)
+        target = target_for(week.week_start)
         complete_at = ends[target - 1] if count >= target else None
         if week_closed(week.week_start, now, pushes_utc, grace_hours, tz):
             hit = count >= target
