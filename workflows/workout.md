@@ -13,7 +13,8 @@ uv run python -m tools.workout --note "4 mile run"               # today (home t
 uv run python -m tools.workout --date 2026-10-03 --note "..."    # that day; adding again
                                                                  # replaces the note
 uv run python -m tools.workout --date 2026-10-03 --remove        # take it away
-uv run python -m tools.workout --list                            # every override
+uv run python -m tools.workout --list                            # every override, then every judged day
+uv run python -m tools.workout --clean-reasons                   # re-strip stray braces and quotes from stored judged reasons
 ```
 
 Each add or remove recomputes the metrics rows at once (the scheduler's `recompute` on the

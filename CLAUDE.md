@@ -74,18 +74,27 @@ Source of truth: `/agent-creation` (roster contract) and `/performance-review` (
 ## Iteration Rule
 Every render or summary test cycle uses a NEW fixture combination across: day type (train / rest / race-week / travel) × data completeness (all sources / workout without HR / sleep missing / Health delayed) × streak state (alive / broken last week / never started) × season position (base / peak / off). Name the combo in the CHANGELOG entry. See `/rotate-fixture`. Reason: the frame layout and the summary voice fail differently in each cell; a fixture reused twice hides the cells it never touched.
 
-## Project-Local Skills (`.claude/skills/`)
-- **ship-dev** — ruff → pytest → CHANGELOG → agent logs → push to `dev` only.
+## Skills (global, `~/.claude/skills/`)
+No skills live in this repo. Every skill is global and cataloged in `~/.claude/skills/ALL_SKILLS.md`; the ones below are scoped to this project by their descriptions. New repeating cycles become global skills via `/skill-catalog`, never `.claude/skills/` here.
+- **ship-dev**: the commit/push ritual, driven by `## Ship` below. Push to `dev` only; `dev → main` PR only on explicit ask.
 - **frame-preview** — render a fixture day to PNG at 1x and 8x and screenshot it; the eye test every display change must pass.
 - **source-replay** — replay archived raw payloads through ingest and diff the metrics table; the idempotency and dedupe proof.
 
+## Ship
+Bindings for the global `/ship-dev` skill.
+- **Gates, in order:** `uv run ruff check --fix . && uv run ruff format .`; `uv run pytest -q`; if the round called the model, print the month-to-date figure from the spend counter and compare it with the cap in `config.toml`.
+- **Never stage:** `data/`, scratch files. No `git add -A`.
+- **CHANGELOG extras:** name the fixture combo (day type × completeness × streak state × season) for any render or summary cycle.
+- **Issues:** comment with what shipped and how it was verified; close only when the Lead's closure rule is met.
+
 ## Structure
-- `app/` — FastAPI service: `ingest/`, `metrics/`, `render/`, `summary/`, `month/` (monthly feature), `city/` (transit and weather), `jobs/`, `web/`, `main.py`
-- `tools/` — CLIs per workflow (`render`, `replay`, `sync`, `backup`, `summary`, `month`, `city`, `pixoo_check`, `bandwidth`); `workflows/` — one markdown spec per tool
+- `app/` — FastAPI service: `ingest/`, `metrics/`, `render/`, `summary/`, `month/` (monthly feature), `city/` (transit and weather), `jobs/`, `web/`, `migrations/` (numbered SQL), `main.py`, `config.py`, `db.py`, `timeutil.py`
+- `tools/` — CLIs per workflow (`render`, `replay`, `sync`, `backup`, `summary`, `month`, `city`, `pixoo_check`, `bandwidth`, `workout`, `metrics`, `migrate`, `drill`, `claude_usage_hook`); `workflows/` — markdown specs (`render`, `summary`, `month`, `city`, `workout`, `bandwidth`, `backup`, and `run-service` for running the service and the remaining tools)
 - `fixtures/` — sanitized raw payloads and golden metric cases; `tests/` — pytest
-- `data/` — SQLite db, `raw/` archive, backups (git-ignored)
+- `data/` — SQLite db, `raw/` archive, backups, logs, render previews (git-ignored)
+- `config.toml` — every tunable and the pinned model ids; `docs/images/` — README screenshots
 - `agents/` — `[Role] First Last.md`; `agents/_old/` fired/demoted; `agents/performance/` reviews
-- `additional/` — device adapters and third-party notes; `_old/` — archive, never delete
+- `additional/` — `launchd/` (the LaunchAgent plist, install and uninstall scripts), the bandwidth index paper and the Raspberry Pi guide (PDF and LaTeX); `_old/` — archive, never delete (currently empty; earlier contents are in git history)
 - `notes.txt` — intake, competency map, goal model, architecture decisions, risks; **document every critical assumption here**
 - `CHANGELOG.md` — one dated entry per push, newest first
 

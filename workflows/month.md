@@ -39,8 +39,10 @@ schema mismatch).
 
 ## When it runs by itself
 
-Scheduler job `month_feature`: daily at 00:20 home time (misfire grace 20 h), and five
+Scheduler job `month_feature`: hourly at :20 (misfire grace 30 min), and five
 minutes after a service start when the month has no feature. A stored feature means no call.
+A run on a dark wake (lid closed, `pmset` reports the user not active) is deferred to the
+next hour with no attempt row.
 
 ## Spend and the guard
 

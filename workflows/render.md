@@ -4,7 +4,7 @@ Owner: Diego Almeida. QA: Lucía Ferrer. Tool: `tools/render.py`. Skill: `/frame
 
 ## What it does
 
-Renders the five rotation screens (Today, City, Week, Month, Books + summary) and the two celebration
+Renders the five rotation screens (Today, City, Week, Month, Books + summary) and the three celebration
 clips (sparkle, great-day, party) to files, raw and through the LED gamma emulator, at 1x and enlarged.
 Nothing is sent to a device and nothing leaves the machine.
 
@@ -214,8 +214,8 @@ marked; a button plays either on the panel. The page starts at Today, as the dev
 rotation on that screen so a screenshot can target one; a celebration the day did not earn
 is played once as a sample instead. `#paused` holds it.
 
-The tkinter window that drew the same look natively (`pixoo_window.py`, with its test) is
-archived in `_old/` since 2026-10-07: the real panel has been on the LAN since 2026-10-04 and
+The tkinter window that drew the same look natively (`pixoo_window.py`, with its test) was
+retired on 2026-10-07 and is in git history only (`_old/` is now empty): the real panel has been on the LAN since 2026-10-04 and
 the `/preview` page covers the rest.
 
 What the LED look cannot settle: the glow strength, dot size and unlit grey are a guess at a
@@ -224,8 +224,8 @@ still judged on `frame_gamma_1x.png` and on the device.
 
 ## Device
 
-The Pixoo adapter (`app/render/adapters/pixoo.py`) is unverified on hardware and is called only
-by the `device_rotation` job, which is not registered while no host is set (`workflows/run-service.md` section 15). `[device] pixoo_host` in `config.toml` is empty, which means disabled.
+The Pixoo adapter (`app/render/adapters/pixoo.py`) has run against the real panel since 2026-10-04. It is called
+by the `device_rotation` job, which is not registered while no host is set (`workflows/run-service.md` section 15), and by `tools.pixoo_check`. `[device] pixoo_host` in `config.toml` is `192.168.1.185`; empty means disabled.
 Its HTTP client ignores proxy settings in the environment, so frames go to the LAN address only.
 
 To verify on hardware:

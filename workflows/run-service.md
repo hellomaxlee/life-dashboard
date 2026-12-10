@@ -131,19 +131,22 @@ In order, stop at the first failure:
 ## 10. Scheduler (runs inside the service)
 
 The service starts an APScheduler thread at boot and stops it at shutdown; there
-is no separate process to supervise. Config: `[scheduler]` and `[backup]` in
-`config.toml`. Health needs no job (the phone pushes).
+is no separate process to supervise. Config: `[scheduler]`, `[backup]`, `[metrics]`,
+`[pull]`, `[summary]`, `[device]` and `[city]` in `config.toml`. Health needs no job (the phone pushes).
 
 | Job id | When | What |
 |---|---|---|
 | `claude_usage_watch` | every `scheduler.usage_poll_seconds` (30 s) | stats `data/claude_usage.json`; reads it only if mtime or size changed, and at most once per `scheduler.usage_min_read_seconds` (900 s) |
 | `nightly_backup` | `backup.time` (03:15 America/New_York) | `tools.backup` nightly: `data/backups/life-<utc stamp>/`, keeps the newest `backup.keep` (14) |
 | `backup_overdue_check` | two minutes after start, then every hour | takes a backup if none is newer than 26 hours; otherwise does nothing |
-| `device_rotation` | after each screen's hold (fallback: every `device.screen_seconds`), **only while `device.pixoo_host` is set** | sends the next screen (Week, Today, a sparkle per earned small win, Books, wrapping) to the Pixoo once the last one's hold is up; section 15 |
-| `metrics_recompute` | 60 s after start, then every `metrics.recompute_minutes` (15 min) | recomputes every `daily_metrics` / `weekly_metrics` row from the stored tables; picks up whatever the last push brought; section 17 |
+| `device_rotation` | after each screen's hold (fallback: every `device.screen_seconds`), **only while `device.pixoo_host` is set** | sends the next screen (Today, City, Week, Month, Books, then the day's earned celebrations, wrapping) to the Pixoo once the last one's hold is up; section 15 |
+| `metrics_recompute` | 60 s after start, then every `metrics.recompute_minutes` (15 min) | recomputes every `daily_metrics` / `weekly_metrics` row from the stored tables; picks up whatever the last push brought; section 19 |
 | `metrics_rollover` | `metrics.rollover_time` (00:05 America/New_York) | the same recompute, so the new day's and (on Monday) the new week's rows exist when the renderer looks them up |
-| `goodreads_poll` | `pull.goodreads` (06:30 America/New_York), **only while `GOODREADS_RSS_URL` is set in `.env`**; plus once, three minutes after start, when no parsed feed arrived in the last 24 h | fetches the `read` shelf RSS, archives it, upserts `books`; section 17 |
+| `goodreads_poll` | `pull.goodreads` (06:30 America/New_York), **only while `GOODREADS_RSS_URL` is set in `.env`**; plus once, three minutes after start, when no parsed feed arrived in the last 24 h | fetches the public `read` shelf widget (the shelf RSS is retired), archives it, upserts `books`; section 17 |
 | `daily_summary` | `summary.time` (06:50 America/New_York), misfire grace 12 h | writes the line shown today, describing yesterday (the latest complete day), into today's `daily_metrics` row (model if a key is set and the cap allows, rule-based copy otherwise); a day that already has a line is not regenerated; section 18 |
+| `month_feature` | hourly at :20 (misfire grace 30 min); plus once, five minutes after start, when the month has no feature | authors the month's feature when none is stored; a stored feature means no call; deferred on a dark wake; `workflows/month.md` |
+| `city_transit` | 20 s after start, then every `city.transit_poll_minutes` (5 min), **only while `[city] enabled`** | fetches the MTA subway and bus alert feeds and stores the latest parsed transit snapshot; `workflows/city.md` |
+| `city_weather` | 30 s after start, then every `city.weather_poll_minutes` (30 min), **only while `[city] enabled`** | fetches the Open-Meteo forecast and NWS alerts and stores the latest parsed weather snapshot; `workflows/city.md` |
 
 A job never overlaps itself, opens its own db connection per run, and an
 exception is logged (`job <id> failed` plus traceback in the err log), not fatal.
@@ -283,7 +286,8 @@ uv run python -m tools.backup && uv run python -m tools.backup --verify latest
 
 `uv run pytest tests/test_egress.py -q` proves, statically, that nothing under
 `app/` or `tools/` names a host outside `{www.goodreads.com, goodreads.com,
-api.anthropic.com}` plus loopback and `192.168.x.x`, that nothing imports
+api.anthropic.com}`, the three city hosts `{api-endpoint.mta.info, api.open-meteo.com,
+api.weather.gov}`, loopback and `192.168.x.x`, that nothing imports
 `requests`, `urllib.request`, `socket`, `http.client`, `ftplib`, `smtplib` or
 `telnetlib`, and that nothing starts `curl`, `wget` or `nc`. The gate carries
 its own mutants (`test_gate_catches_*`) so a scanner regression turns red, not
@@ -397,7 +401,7 @@ When something fails (device off, timeout, one screen's renderer raising): one
 logged), nothing is sent on that tick, and the next tick tries the next screen.
 
 Night dimming: the job sets the panel to `night_brightness` (1) from `night_from` (22:00)
-until `night_until` (05:30) home time and to `brightness` (5; 100 until
+until `night_until` (05:30) home time and to `brightness` (50; 100 until
 2026-10-09) the rest of the day
 (`brightness_at` in `app/jobs/rotation.py`, applied before a send when the level changes).
 Equal times mean never dimmed.
@@ -572,9 +576,10 @@ What to expect:
   (`metrics.week_close_grace_hours`), so a Sunday-night
   workout in Monday's 06:00 push still counts and the streak does not flicker to 0
   overnight. The device shows the streak as it stood until then.
-- The load bar is the placeholder 100 until three runs of 4 miles or more with
-  heart-rate samples exist; `--history` then shows the decision with the three run
-  ids and the Monday it applies from. Past weeks keep the bar they were scored
+- The load bar is `workout.load_bar` (60) and, with `workout.calibrate = false` as
+  configured, the run-based calibration never moves it. With calibration on, the bar is
+  that placeholder until three runs of 4 miles or more with heart-rate samples exist;
+  `--history` then shows the decision with the three run ids and the Monday it applies from. Past weeks keep the bar they were scored
   under; nothing before that Monday changes.
 - `tools.replay --verify` also checks these rows: it recomputes the replay under
   the clock of the last recompute and compares. If a push landed after that

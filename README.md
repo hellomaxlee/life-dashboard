@@ -10,9 +10,33 @@ I got a Divoom Pixoo 64 (LED display) and coded up a dashboard of various rotati
 
 - Sleep and workout data that I linked with the iOS Health Auto Export app via REST API
 - Delays for the various bus and train lines I pull from the MTA alerts page
-- Book progress within a year via my public Goodreads RSS feed
+- Book progress within a year via my public Goodreads `read` shelf
 - Daily weather
 - A monthly feature synthesizing some aspect(s) of data collection
+
+## Architecture
+
+```mermaid
+flowchart LR
+    HAE[Health Auto Export on iPhone] -->|POST /ingest/health| ING[Ingest and dedupe]
+    GR[Goodreads read shelf] -->|daily poll| ING
+    CU[Claude usage file] --> ING
+    ING --> RAW[(data/raw archive)]
+    ING --> DB[(SQLite data/life.db)]
+    CITY[MTA alerts, Open-Meteo, NWS] -->|polls| DB
+    SCHED[APScheduler jobs] --> MET[Metrics engine]
+    DB --> MET --> DB
+    DB --> SUM[Daily summary and month feature]
+    SUM <--> LLM[Anthropic API]
+    SUM --> DB
+    DB --> REN[Pillow renderer, 64x64 frames]
+    REN --> PIX[Pixoo 64 on the LAN]
+    REN --> WEB[LAN pages: status, preview, pixoo, workouts]
+    DB --> BAK[(Nightly backups)]
+```
+
+One FastAPI process (`app/main.py`, port 8080) runs everything, kept up on the Mac by a launchd LaunchAgent (`additional/launchd/`). CLIs in `tools/` and their specs in `workflows/` cover rendering, replay, backup and the rest.
+
 ## Screens
 
 | Today | Week | Books |
