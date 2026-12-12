@@ -137,6 +137,12 @@ night_until = "05:30"
 # the GIF, whatever the GIF's form. Leave false until a watched test shows a fetched GIF.
 fetch_clips = false
 
+# A rotation screen left off the panel until the day named, the first day it shows again
+# (city, week, month or books). Max, 2026-12-11: "get rid of the bookshelf/worm/quote panel
+# for the rest of 2026". The page stays on /preview and the summary is still written.
+[device.hidden_until]
+books = "2027-01-01"
+
 # The city panel (workflows/city.md): MTA service alerts for the lines Max rides and the
 # day's weather. Display-only; nothing here is a metric. latitude/longitude are Astoria
 # rounded to two decimals (about a kilometre) on purpose: they are sent to the two weather

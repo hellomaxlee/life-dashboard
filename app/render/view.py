@@ -125,6 +125,8 @@ class DayView:
     # without a reading, so missing data never draws the cue.
     bandwidth_low: bool = False
     bandwidth_lamp: float | None = None
+    # Rotation screens left out of the sequence on this day (`[device.hidden_until]`).
+    hidden_screens: tuple[str, ...] = ()
 
 
 def _number(value: Any) -> float | None:

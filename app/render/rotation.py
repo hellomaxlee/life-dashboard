@@ -58,12 +58,14 @@ PAGED_FRAME_MS = 300
 
 
 def sequence_names(view: DayView) -> tuple[str, ...]:
-    """Today, City, Week, Month, Books, the day's earned small wins, the great day if it has
-    both its workout and its sleep, the party if the week is done."""
+    """Today, City, Week, Month, Books (less any screen hidden on the view's day), the day's
+    earned small wins, the great day if it has both its workout and its sleep, the party if
+    the week is done."""
+    screens = tuple(name for name in ROTATION_ORDER if name not in view.hidden_screens)
     wins = tuple(f"{WIN_PREFIX}{win}" for win in earned_wins(view))
     great = (GREAT_DAY,) if great_day(view) else ()
     party = (PARTY,) if week_complete(view) else ()
-    return (*ROTATION_ORDER, *wins, *great, *party)
+    return (*screens, *wins, *great, *party)
 
 
 def party_for(view: DayView) -> Clip:

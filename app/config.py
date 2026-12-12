@@ -119,6 +119,15 @@ class DeviceConfig:
     night_from: str = "22:00"
     night_until: str = "05:30"
     fetch_clips: bool = False
+    hidden_until: tuple[tuple[str, date], ...] = ()
+
+    def hidden_on(self, day: date) -> tuple[str, ...]:
+        """The rotation screens left out on `day`: each `[device.hidden_until]` entry whose
+        date, the first day the screen is shown again, is still ahead."""
+        return tuple(name for name, back in self.hidden_until if day < back)
+
+
+HIDEABLE_SCREENS = ("city", "week", "month", "books")
 
 
 @dataclass(frozen=True)
@@ -244,6 +253,22 @@ def _week_targets(value: object) -> tuple[tuple[date, int], ...]:
                 f"{key}.{since}", target, "a Monday (YYYY-MM-DD) = a whole number of workouts"
             )
         out.append((monday, target))
+    return tuple(sorted(out))
+
+
+def _hidden_until(value: object) -> tuple[tuple[str, date], ...]:
+    key = "device.hidden_until"
+    if not isinstance(value, dict):
+        raise _fail(key, value, "a table of screen = the day it returns")
+    out = []
+    for name, back in value.items():
+        try:
+            day = date.fromisoformat(back) if isinstance(back, str) else None
+        except ValueError:
+            day = None
+        if name not in HIDEABLE_SCREENS or day is None:
+            raise _fail(f"{key}.{name}", back, f"one of {', '.join(HIDEABLE_SCREENS)} = YYYY-MM-DD")
+        out.append((name, day))
     return tuple(sorted(out))
 
 
@@ -499,6 +524,7 @@ def load_settings(config_path: Path | None = None) -> Settings:
             night_until=_clock(
                 "device.night_until", raw.get("device", {}).get("night_until", "05:30")
             ),
+            hidden_until=_hidden_until(raw.get("device", {}).get("hidden_until", {})),
             fetch_clips=_flag(
                 "device.fetch_clips", raw.get("device", {}).get("fetch_clips", False)
             ),

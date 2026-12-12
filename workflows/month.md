@@ -23,6 +23,10 @@ The request carries the month, the year and the titles and themes of earlier fea
 Nothing of Max's is in it: no metrics, no dates of his, no health data. That is why the spec
 bans digits in the feature's text.
 
+Stored ahead: every month through 2027-12 holds a drafted feature (2027-04 to 2027-12 chosen by
+two independent auditors from fifteen candidates, 2026-12-11; drafts, sheets and both reports
+are under `data/month_drafts/`), so the scheduler job makes no call before January 2028.
+
 ## Commands
 
 ```sh

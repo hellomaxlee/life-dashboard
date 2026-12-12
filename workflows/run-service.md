@@ -325,7 +325,8 @@ launchctl submit -l com.maxlee.probe -o /tmp/probe.log -e /tmp/probe.log -- \
 launchctl remove com.maxlee.probe
 ```
 
-What the job does: Today, City, Week, Month, Books, one sparkle for each small win the shown
+A screen named in `[device.hidden_until]` (`books = "2027-01-01"` since 2026-12-11) is left out
+until that day. What the job does: Today, City, Week, Month, Books, one sparkle for each small win the shown
 day earned, the great day (five stills, like a sparkle) when that day has both its workout
 and its sleep, the party on a completed week, wrapping, each rendered for today's
 America/New_York day from a fresh db connection. A still stays `screen_seconds`; Books

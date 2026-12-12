@@ -5,6 +5,7 @@ import os
 import sqlite3
 import tempfile
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -37,7 +38,9 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
     monkeypatch.setenv("ANTHROPIC_API_KEY", "")
     monkeypatch.setenv("LIFE_PIXOO_HOST", "")
     monkeypatch.setenv("LIFE_CITY_ENABLED", "0")
-    return load_settings()
+    loaded = load_settings()
+    # The whole rotation: the shipped `[device.hidden_until]` has its own tests.
+    return replace(loaded, device=replace(loaded.device, hidden_until=()))
 
 
 @pytest.fixture
