@@ -18,21 +18,21 @@ A wall-mounted LED panel that shows my sleep, workouts, reading, weather, and tr
 
 ```mermaid
 flowchart LR
-    HAE[Health Auto Export on iPhone] -->|POST /ingest/health| ING[Ingest and dedupe]
-    GR[Goodreads read shelf] -->|daily poll| ING
-    CU[Claude usage file] --> ING
-    ING --> RAW[(data/raw archive)]
-    ING --> DB[(SQLite data/life.db)]
-    CITY[MTA alerts, Open-Meteo, NWS] -->|polls| DB
-    SCHED[APScheduler jobs] --> MET[Metrics engine]
+    HAE["Health Auto<br/>Export"] -->|POST| ING["Ingest and<br/>dedupe"]
+    GR["Goodreads<br/>shelf"] -->|daily poll| ING
+    CU["Claude<br/>usage file"] --> ING
+    ING --> RAW[("Raw<br/>archive")]
+    ING --> DB[("SQLite")]
+    CITY["MTA alerts,<br/>weather"] -->|polls| DB
+    SCHED["APScheduler<br/>jobs"] --> MET["Metrics<br/>engine"]
     DB --> MET --> DB
-    DB --> SUM[Daily summary and month feature]
-    SUM <--> LLM[Anthropic API]
+    DB --> SUM["Daily<br/>summary"]
+    SUM <--> LLM["Anthropic<br/>API"]
     SUM --> DB
-    DB --> REN[Pillow renderer, 64x64 frames]
-    REN --> PIX[Pixoo 64 on the LAN]
-    REN --> WEB[LAN pages: status, preview, pixoo, workouts]
-    DB --> BAK[(Nightly backups)]
+    DB --> REN["Pillow<br/>renderer"]
+    REN --> PIX["Pixoo 64"]
+    REN --> WEB["LAN pages"]
+    DB --> BAK[("Nightly<br/>backups")]
 ```
 
 One FastAPI process (`app/main.py`, port 8080) runs everything, kept up on the Mac by a launchd LaunchAgent (`additional/launchd/`). CLIs in `tools/` and their specs in `workflows/` cover rendering, replay, backup and the rest.
