@@ -143,6 +143,7 @@ is no separate process to supervise. Config: `[scheduler]`, `[backup]`, `[metric
 | `metrics_recompute` | 60 s after start, then every `metrics.recompute_minutes` (15 min) | recomputes every `daily_metrics` / `weekly_metrics` row from the stored tables; picks up whatever the last push brought; section 19 |
 | `metrics_rollover` | `metrics.rollover_time` (00:05 America/New_York) | the same recompute, so the new day's and (on Monday) the new week's rows exist when the renderer looks them up |
 | `goodreads_poll` | `pull.goodreads` (06:30 America/New_York), **only while `GOODREADS_RSS_URL` is set in `.env`**; plus once, three minutes after start, when no parsed feed arrived in the last 24 h | fetches the public `read` shelf widget (the shelf RSS is retired), archives it, upserts `books`; section 17 |
+| `daybreak_poll` | 40 s after start, then every `daybreak.poll_minutes` (15 min), **only while `DAYBREAK_URL` and `DAYBREAK_READ_TOKEN` are set in `.env`** | fetches daybreak's sessions for the last `daybreak.window_days` (35) days, archives the response, replaces those days in `daybreak_sessions`, and brings `metrics_recompute` forward when anything was stored; `workflows/workout.md` |
 | `daily_summary` | `summary.time` (06:50 America/New_York), misfire grace 12 h | writes the line shown today, describing yesterday (the latest complete day), into today's `daily_metrics` row (model if a key is set and the cap allows, rule-based copy otherwise); a day that already has a line is not regenerated; section 18 |
 | `month_feature` | hourly at :20 (misfire grace 30 min); plus once, five minutes after start, when the month has no feature | authors the month's feature when none is stored; a stored feature means no call; deferred on a dark wake; `workflows/month.md` |
 | `city_transit` | 20 s after start, then every `city.transit_poll_minutes` (5 min), **only while `[city] enabled`** | fetches the MTA subway and bus alert feeds and stores the latest parsed transit snapshot; `workflows/city.md` |
@@ -287,7 +288,9 @@ uv run python -m tools.backup && uv run python -m tools.backup --verify latest
 `uv run pytest tests/test_egress.py -q` proves, statically, that nothing under
 `app/` or `tools/` names a host outside `{www.goodreads.com, goodreads.com,
 api.anthropic.com}`, the three city hosts `{api-endpoint.mta.info, api.open-meteo.com,
-api.weather.gov}`, loopback and `192.168.x.x`, that nothing imports
+api.weather.gov}`, loopback and `192.168.x.x` (daybreak's origin is read from `.env`, so
+the scan cannot name it: the gate pins the read token to `app/ingest/daybreak.py`, and that
+module's tests prove where the request goes and what it carries), that nothing imports
 `requests`, `urllib.request`, `socket`, `http.client`, `ftplib`, `smtplib` or
 `telnetlib`, and that nothing starts `curl`, `wget` or `nc`. The gate carries
 its own mutants (`test_gate_catches_*`) so a scanner regression turns red, not

@@ -21,6 +21,7 @@ A wall-mounted LED panel that shows my sleep, workouts, reading, weather, and tr
 flowchart LR
     HAE["Health Auto<br/>Export"] -->|POST| ING["Ingest and<br/>dedupe"]
     GR["Goodreads<br/>shelf"] -->|daily poll| ING
+    DBK["daybreak<br/>done days"] -->|poll| ING
     CU["Claude<br/>usage file"] --> ING
     ING --> RAW[("Raw<br/>archive")]
     ING --> DB[("SQLite")]

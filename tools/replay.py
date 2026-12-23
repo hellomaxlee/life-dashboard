@@ -1,5 +1,5 @@
-"""Replay archived raw payloads (health, claude_usage, goodreads) through the product's own
-parsers.
+"""Replay archived raw payloads (health, claude_usage, goodreads, daybreak) through the
+product's own parsers.
 
 python -m tools.replay --verify             replay into the scratch db and diff it against LIVE;
                                             exit 1 on any difference (the idempotency proof)
@@ -54,7 +54,7 @@ from pathlib import Path
 
 from app.config import REPO_ROOT, Settings, load_settings
 from app.db import SchemaMismatch, connect_live, open_db
-from app.ingest import claude_usage, goodreads, health
+from app.ingest import claude_usage, daybreak, goodreads, health
 from app.ingest.health import archive_raw, raw_suffix, received_at_from_filename
 from app.metrics.engine import last_run, recompute
 from app.metrics.keys import DAILY_KEYS, WEEKLY_KEYS
@@ -72,7 +72,11 @@ DATA_TABLES = (
     "daily_metrics",
     "weekly_metrics",
     "books",
+    "daybreak_sessions",
 )
+# Left out of a snapshot while empty, so the checksum of a db that never pulled from the
+# source is what it was before the table existed and an older backup still verifies.
+ABSENT_WHILE_EMPTY = ("daybreak_sessions",)
 DERIVED_TABLES = ("load_bar_history",)
 DERIVED_KEYS = {"daily_metrics": DAILY_KEYS, "weekly_metrics": WEEKLY_KEYS}
 AUTHORED_KEYS = {"daily_metrics": SUMMARY_KEYS}
@@ -84,6 +88,7 @@ INGESTERS = {
     health.SOURCE: health.ingest_archived,
     claude_usage.SOURCE: claude_usage.ingest_archived,
     goodreads.SOURCE: goodreads.ingest_archived,
+    daybreak.SOURCE: daybreak.ingest_archived,
 }
 
 
@@ -134,6 +139,9 @@ def snapshot(
     without `authored` the summary's keys and the month feature are left out."""
     tables = DATA_TABLES + DERIVED_TABLES if derived else DATA_TABLES
     snap = {table: dump_table(conn, table, derived, authored) for table in tables}
+    for table in ABSENT_WHILE_EMPTY:
+        if not snap[table]:
+            del snap[table]
     if authored:
         snap.update(_authored_tables(conn))
     return snap

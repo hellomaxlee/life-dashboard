@@ -19,6 +19,14 @@ TRIMP so the acute/chronic balance does not read the day as rest. A day that alr
 scored quality workout is unchanged by an override except for the two manual keys. A day
 whose row still says `manual_workout` after its override was removed is recomputed once more
 even when it lies before the first stored sample, so the credit does not linger.
+
+A daybreak credit (`daybreak_sessions`, app/ingest/daybreak.py) works the same way for a day
+daybreak recorded as done and not as rest: `daybreak_workout` true with its `daybreak_kind`,
+the dot when no scored activity earned it, one entry in the week's count timed at the
+session's finish (the end of the day when daybreak gave none), and the bar as the day's
+TRIMP only when no activity was scored. A day holding both an override and a daybreak
+session is one dot, timed by the override. A judged credit counts only on a day with none
+of the three.
 """
 
 from __future__ import annotations
@@ -32,6 +40,8 @@ from zoneinfo import ZoneInfo
 
 from app.config import Settings
 from app.ingest.activities import HrSampleRow, active_activities_sql, active_hr_samples
+from app.ingest.daybreak import Session as DaybreakSession
+from app.ingest.daybreak import read_sessions
 from app.ingest.health import SOURCE as HEALTH_SOURCE
 from app.metrics import books as books_rules
 from app.metrics.bandwidth import NightSignal, bandwidth_json, night_signals
@@ -94,11 +104,12 @@ class Inputs:
     manual: dict[date, Override] = field(default_factory=dict)
     formerly_manual: list[date] = field(default_factory=list)
     judged: dict[date, Judgement] = field(default_factory=dict)
+    daybreak: dict[date, DaybreakSession] = field(default_factory=dict)
 
     def first_day(self) -> date | None:
         candidates = [a.day_local for a in self.activities]
         candidates += list(self.sleep_s) + list(self.steps) + list(self.manual)
-        candidates += self.formerly_manual + list(self.judged)
+        candidates += self.formerly_manual + list(self.judged) + list(self.daybreak)
         for values in self.wellness.values():
             candidates += list(values)
         return min(candidates) if candidates else None
@@ -197,12 +208,18 @@ def read_inputs(conn: sqlite3.Connection, settings: Settings) -> Inputs:
         inputs.bar_history.append(entry_from_row(dict(row)))
     inputs.manual = read_overrides(conn)
     inputs.judged = read_credits(conn)
+    inputs.daybreak = {
+        date.fromisoformat(session.day_local): session
+        for session in read_sessions(conn)
+        if session.credits
+    }
     inputs.formerly_manual = [
         date.fromisoformat(row["day_local"])
         for row in conn.execute(
             "SELECT day_local FROM daily_metrics "
             "WHERE json_extract(metrics_json, '$.manual_workout') = 1 "
-            "OR json_extract(metrics_json, '$.judged_workout') = 1"
+            "OR json_extract(metrics_json, '$.judged_workout') = 1 "
+            "OR json_extract(metrics_json, '$.daybreak_workout') = 1"
         )
         if date.fromisoformat(row["day_local"]) not in inputs.manual
     ]
@@ -332,11 +349,19 @@ def compute_rows(
         for day, row in manual.items()
         if not any(is_quality(a) for a in by_day.get(day, []))
     }
+    daybreak = {day: row for day, row in inputs.daybreak.items() if first <= day <= today}
+    credited_by_daybreak = {
+        day: row.ended_at_utc or to_utc_iso(end_of_day_utc(day, tz))
+        for day, row in daybreak.items()
+        if day not in manual and not any(is_quality(a) for a in by_day.get(day, []))
+    }
     judged = {day: row for day, row in inputs.judged.items() if first <= day <= today}
     credited_by_judge = {
         day: row
         for day, row in judged.items()
-        if day not in manual and not any(is_quality(a) for a in by_day.get(day, []))
+        if day not in manual
+        and day not in daybreak
+        and not any(is_quality(a) for a in by_day.get(day, []))
     }
 
     week_inputs = [
@@ -348,6 +373,11 @@ def compute_rows(
             + tuple(
                 row.created_at_utc
                 for day, row in credited_by_hand.items()
+                if week_start(day) == week
+            )
+            + tuple(
+                finished
+                for day, finished in credited_by_daybreak.items()
                 if week_start(day) == week
             )
             + tuple(
@@ -373,7 +403,8 @@ def compute_rows(
 
     def trimp(day: date) -> float:
         scored = [loads[a.id] for a in by_day.get(day, []) if loads[a.id] is not None]
-        if not scored and (day in credited_by_hand or day in credited_by_judge):
+        credited = day in credited_by_hand or day in credited_by_daybreak
+        if not scored and (credited or day in credited_by_judge):
             return bars[week_start(day)][0]
         return sum(scored)
 
@@ -404,9 +435,11 @@ def compute_rows(
         todays = by_day.get(day, [])
         scored = [loads[a.id] for a in todays if loads[a.id] is not None]
         by_hand = manual.get(day)
+        by_daybreak = daybreak.get(day)
         by_judge = credited_by_judge.get(day)
         quality = any(is_quality(a) for a in todays) or day in credited_by_hand
-        quality = quality or by_judge is not None
+        quality = quality or day in credited_by_daybreak or by_judge is not None
+        asserted = by_hand or by_daybreak or by_judge
         asleep = inputs.sleep_s.get(day)
         sleep_hours = round_half_up(asleep / 3600, 2) if asleep is not None else None
         slept = sleep_win(sleep_hours, settings.sleep_target_hours, settings.sleep_max_hours)
@@ -414,13 +447,15 @@ def compute_rows(
         load = load_by_day[day]
         row: dict[str, object] = {
             "quality_workout": quality,
-            "workout_count": max(len(todays), 1) if (by_hand or by_judge) else len(todays),
+            "workout_count": max(len(todays), 1) if asserted else len(todays),
             "workout_load": max(scored) if scored else None,
             "workout_ids": [a.id for a in todays],
             "manual_workout": by_hand is not None,
             "manual_note": by_hand.note if by_hand else None,
             "judged_workout": by_judge is not None,
             "judged_reason": by_judge.reason if by_judge else None,
+            "daybreak_workout": by_daybreak is not None,
+            "daybreak_kind": by_daybreak.kind if by_daybreak else None,
             "sleep_hours": sleep_hours,
             "sleep_win": slept,
             "steps": inputs.steps.get(day),

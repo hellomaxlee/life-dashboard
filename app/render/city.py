@@ -984,7 +984,7 @@ _NOT_A_LINE_BEFORE |= frozenset({"am", "pm", "min", "mins", "minute", "minutes",
 _NOT_A_LINE_BEFORE |= frozenset({"pct", "percent", "stops", "stop", "cars", "car", "days", "day"})
 _BUS_ROUTE = re.compile(r"^(?:BXM|BX|BM|QM|SIM|X|[BMQS])\d{1,3}[A-Z]?(?:-SBS)?$")
 _EDGES = ".,;:!?()\"'"
-_MARKED = re.compile(r"^(\W*)\[([A-Za-z0-9]{1,4})\](\W*)$")
+_MARKED = re.compile(r"^(\W*)\[([A-Za-z0-9]{1,6})\](\W*)$")
 _ADJACENT = re.compile(r"\]\s*\[")
 _GLUED = re.compile(r"^[A-Z0-9]{1,3}(?:[/,][A-Z0-9]{1,3})+$")
 
@@ -1000,6 +1000,19 @@ def _line_parts(core: str) -> list[str]:
     return parts if all(part in LINE_NAMES for part in parts) else []
 
 
+def _bus_routes(core: str, before: str) -> list[str]:
+    """The bus routes a word stands for, in capitals: "Q64", "Bx12", "Q44-SBS" (the route
+    without its suffix), or the members of "Q64/Q65". Empty when the word is not made of
+    route names only, does not start with a capital, or follows a word that makes it a
+    place ("Exit B2", "Gate M4")."""
+    if not core[:1].isupper() or before in _NOT_A_LINE_AFTER:
+        return []
+    names = [
+        part.upper().removesuffix("-SBS").removesuffix("+") for part in re.split(r"[/,]", core)
+    ]
+    return names if all(_BUS_ROUTE.match(name) for name in names) else []
+
+
 def mark_lines(text: str, buses: frozenset[str] = frozenset()) -> str:
     """The headline with every line it names written as the feed's own bullet, "[N]", each
     its own word, so it can be drawn as a sign (Max, 2026-11-15). The feed brackets some
@@ -1012,8 +1025,10 @@ def mark_lines(text: str, buses: frozenset[str] = frozenset()) -> str:
     letters is one without either ("Take the N or R instead"). It never is next to a word
     that makes it an address, a count or a time ("Avenue C", "E 180 St", "7 Av", "Track 1",
     "3 of 4 trains", "5 or 10 minutes"). A lone "A" is the article unless "trains" follows.
-    A configured bus route is marked wherever it stands, and any route-shaped word before
-    "bus" or "buses"."""
+    A bus route is marked wherever it stands, configured or not (Max, 2026-12-23: "Q64",
+    "BXX" etc. in status messages are not in the correct blue bubble, "as Q102, Q69, etc.
+    focus buses are"): any word shaped like one, see `_bus_routes`. A select-bus suffix
+    stays as a word after the sign ("[Q44] SBS")."""
     words = _ADJACENT.sub("] [", text).split()
     cores = [_core(word) for word in words]
     lower = [core.lower() for core in cores]
@@ -1056,13 +1071,16 @@ def mark_lines(text: str, buses: frozenset[str] = frozenset()) -> str:
         index = end + 1
     out = []
     for position, (word, core) in enumerate(zip(words, cores, strict=True)):
-        following = lower[position + 1] if position + 1 < len(words) else ""
-        bus = core.upper() in buses or (
-            bool(_BUS_ROUTE.match(core.upper())) and following.startswith("bus")
+        routes = (
+            [] if named[position] else _bus_routes(core, lower[position - 1] if position else "")
         )
-        if core and (named[position] or bus):
+        if core.upper() in buses and not routes and not named[position]:
+            routes = [core.upper()]
+        if core and (named[position] or routes):
             at = word.index(core)
-            signs = " ".join(f"[{name}]" for name in (parts[position] or [core]))
+            signs = " ".join(f"[{name}]" for name in (parts[position] or routes))
+            if routes and core.upper().endswith("-SBS"):
+                signs += " SBS"
             word = f"{word[:at]}{signs}{word[at + len(core) :]}"
         out.append(word)
     return " ".join(out)

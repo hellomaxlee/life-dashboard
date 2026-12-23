@@ -16,6 +16,8 @@ os.environ.setdefault("LIFE_DB_PATH", str(_SESSION_DIR / "life.db"))
 os.environ.setdefault("LIFE_RAW_DIR", str(_SESSION_DIR / "raw"))
 os.environ["HEALTH_EXPORT_TOKEN"] = ""
 os.environ["GOODREADS_RSS_URL"] = ""
+os.environ["DAYBREAK_URL"] = ""
+os.environ["DAYBREAK_READ_TOKEN"] = ""
 os.environ["ANTHROPIC_API_KEY"] = ""
 os.environ["LIFE_SCHEDULER_ENABLED"] = "0"
 os.environ["LIFE_PIXOO_HOST"] = ""
@@ -35,6 +37,8 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
     monkeypatch.setenv("LIFE_RAW_DIR", str(tmp_path / "raw"))
     monkeypatch.setenv("HEALTH_EXPORT_TOKEN", "")
     monkeypatch.setenv("GOODREADS_RSS_URL", "")
+    monkeypatch.setenv("DAYBREAK_URL", "")
+    monkeypatch.setenv("DAYBREAK_READ_TOKEN", "")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "")
     monkeypatch.setenv("LIFE_PIXOO_HOST", "")
     monkeypatch.setenv("LIFE_CITY_ENABLED", "0")

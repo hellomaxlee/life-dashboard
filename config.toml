@@ -86,11 +86,19 @@ price_cache_write_per_mtok = 5.0
 similarity_threshold = 0.5
 
 # The judged workout (app/metrics/judge.py): the model that reads a day's heart-rate
-# aggregates. Spend is counted against the [summary] cap above, priced at this model's own
-# rate (app/summary/spend.py RATES; an id missing there is priced at the [summary] rates,
-# which overstate every cheaper model's, so the cap errs safe). Pinned here, never in code.
+# aggregates. Retired 2026-12-23 (Max: daybreak's done days are "much more reliable"): an
+# empty model means no day is judged and no call is made. Credits already judged stand and
+# can still be removed on /workouts. It was "claude-haiku-4-5"; a model set here is priced
+# at its own rate against the [summary] cap (app/summary/spend.py RATES).
 [judge]
-model = "claude-haiku-4-5"
+model = ""
+
+# Daybreak (app/ingest/daybreak.py): the days Max's workout app recorded as done. The origin
+# and the read token are DAYBREAK_URL and DAYBREAK_READ_TOKEN in .env; with either empty
+# there is no poll. Each poll asks for the last `window_days` days through today.
+[daybreak]
+poll_minutes = 15
+window_days = 35
 
 [scheduler]
 enabled = true

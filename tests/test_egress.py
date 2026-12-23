@@ -10,6 +10,12 @@ Also banned in app/ and tools/: the network modules that bypass httpx (`requests
 `urllib.request`, `socket`, `http.client`, `ftplib`, `smtplib`, `telnetlib`) and starting
 `curl`, `wget` or `nc` through `subprocess` or `os.system`.
 
+Daybreak's origin is configured in .env, not written in the code, so the scan cannot see it.
+`test_the_daybreak_token_is_read_by_the_one_module_that_sends_it` pins the token to
+`app/ingest/daybreak.py`, whose own tests (tests/ingest/test_daybreak.py) prove the request
+goes to the configured https origin only, carries two dates and the token, and follows no
+redirect.
+
 Limit: this is a static scan. A host assembled at runtime (joined from parts, read from a
 file or the environment, decoded) is not a literal and cannot be caught here; that case
 rests on review and on the adapters' own checks (the Pixoo adapter accepts LAN addresses
@@ -430,3 +436,27 @@ def test_httpx_proxy_gate_catches_a_client_without_trust_env(tmp_path: Path) -> 
         "import httpx\nc = httpx.Client(timeout=5)\nd = httpx.AsyncClient(trust_env=False)\n"
     )
     assert httpx_clients_trusting_env(tmp_path) == ["app/x.py:2: c = httpx.Client(timeout=5)"]
+
+
+def files_naming(root: Path, word: str) -> set[str]:
+    return {
+        path.relative_to(root).as_posix()
+        for sub in SCAN_DIRS
+        for path in sorted((root / sub).rglob("*.py"))
+        if "__pycache__" not in path.parts and word in path.read_text(encoding="utf-8")
+    }
+
+
+def test_the_daybreak_token_is_read_by_the_one_module_that_sends_it(tmp_path: Path) -> None:
+    assert files_naming(REPO_ROOT, "daybreak_read_token") == {
+        "app/config.py",
+        "app/ingest/daybreak.py",
+    }
+    assert files_naming(REPO_ROOT, "DAYBREAK_READ_TOKEN") <= {
+        "app/config.py",
+        "app/ingest/daybreak.py",
+        "tools/sync.py",
+    }
+    (tmp_path / "app").mkdir()
+    (tmp_path / "app" / "leak.py").write_text("def f(s):\n    return s.daybreak_read_token\n")
+    assert files_naming(tmp_path, "daybreak_read_token") == {"app/leak.py"}

@@ -918,6 +918,15 @@ def test_lines_named_in_a_headline_are_marked_and_drawn_as_their_signs(monkeypat
         "N/W trains": "[N] [W] trains",
         "SIR trains": "[SIR] trains",
         "M15 buses": "[M15] buses",
+        # Max, 2026-12-23: every bus route is a sign, not only the configured ones
+        "Q64 and Q65 are detoured": "[Q64] and [Q65] are detoured",
+        "Take the Bx12, BxM10 or SIM1c.": "Take the [BX12], [BXM10] or [SIM1C].",
+        "Q64/Q65 buses run every 20 minutes": "[Q64] [Q65] buses run every 20 minutes",
+        "Q44-SBS stops at Main St (Q20A, Q20B)": "[Q44] SBS stops at Main St ([Q20A], [Q20B])",
+        "Use Exit B2 or Gate M4 at 34 St": "Use Exit B2 or Gate M4 at 34 St",
+        "q64 and m5 are not routes; nor is B, Q1234 or QX1": (
+            "q64 and m5 are not routes; nor is B, Q1234 or QX1"
+        ),
         "n trains are delayed": "n trains are delayed",
         # the feed runs its own bullets together; each becomes a word of its own
         "74 St [E][F][R][7] Station": "74 St [E] [F] [R] [7] Station",
@@ -925,7 +934,11 @@ def test_lines_named_in_a_headline_are_marked_and_drawn_as_their_signs(monkeypat
     }
     for text, want in marks.items():
         assert mark_lines(text, frozenset({"Q69"})) == want
-    assert mark_lines("Take the Q69", frozenset()) == "Take the Q69", "only a configured bus"
+    assert mark_lines("Take the Q69", frozenset()) == "Take the [Q69]", "configured or not"
+    assert city_screen.sign_color("BXM10") == city_screen.sign_color("Q64") == BUS_BLUE
+    for route in ("Q64", "BXM10", "SIM33C"):
+        drawn = city_screen.word_width(f"[{route}]", city_screen.SMALL)
+        assert drawn == city_screen.sign_width(route), f"{route} is drawn as a sign, not as text"
     assert city_screen.sign_color("SIR") == line_color(LineStatus("SIR", "subway"))
     assert city_screen.sign_color("Q69") == city_screen.sign_color("M15") != SUBWAY_COLORS["M"]
     real = json.loads((Path(__file__).parents[2] / "fixtures/city/real/subway.json").read_text())

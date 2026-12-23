@@ -25,6 +25,7 @@ def test_replay_matches_live_and_is_stable(client, db, settings, tmp_path):
     assert all(
         len(live[t]) > 0
         for t in DATA_TABLES
+        if t not in replay.ABSENT_WHILE_EMPTY
         if t not in ("daily_metrics", "weekly_metrics", "books", "hr_minutes")
     )
 
@@ -81,4 +82,4 @@ def test_snapshot_of_a_db_missing_a_data_table_dumps_it_as_empty():
     snap = snapshot(conn)
 
     assert snap["hr_minutes"] == []
-    assert set(snap) == set(DATA_TABLES)
+    assert set(snap) == set(DATA_TABLES) - set(replay.ABSENT_WHILE_EMPTY)

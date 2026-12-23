@@ -13,6 +13,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from app.config import Settings
+from app.ingest import daybreak
 from app.metrics import judge, manual
 from app.metrics.engine import recompute
 from app.timeutil import local_day, now_utc, utc_iso_to_local_display
@@ -80,6 +81,23 @@ def render_workouts(conn: sqlite3.Connection, settings: Settings, error: str | N
         )
     else:
         judged_table = "<p>No judged days.</p>"
+    sessions = daybreak.read_sessions(conn)
+    if sessions:
+        sessions_body = "".join(
+            "<tr>"
+            f"<td>{escape(row.day_local)}</td>"
+            f"<td>{escape(row.kind)}</td>"
+            f"<td>{'done' if row.done else 'not done'}</td>"
+            f"<td>{'yes' if row.credits else 'no'}</td>"
+            "</tr>"
+            for row in sessions
+        )
+        sessions_table = (
+            "<table><thead><tr><th>day</th><th>kind</th><th>daybreak says</th>"
+            f"<th>credits the day</th></tr></thead><tbody>{sessions_body}</tbody></table>"
+        )
+    else:
+        sessions_table = "<p>No daybreak sessions.</p>"
     error_html = f"<p class='error'>{escape(error)}</p>" if error else ""
     return (
         "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
@@ -98,9 +116,12 @@ def render_workouts(conn: sqlite3.Connection, settings: Settings, error: str | N
         f"<label>Note <input type='text' name='note' maxlength='{manual.NOTE_MAX}' "
         "placeholder='4 mile run'></label>"
         "<button type='submit'>Credit this day</button></form>"
-        "<h2>Overrides</h2>" + table + "<h2>Judged from heart rate</h2>"
-        "<p class='note'>Days the model credited from whole-day heart-rate figures alone. "
-        "Remove drops the credit; the day is not re-judged until its figures change.</p>"
+        "<h2>Overrides</h2>" + table + "<h2>From daybreak</h2>"
+        "<p class='note'>Days daybreak recorded. A day it marks done, other than a rest "
+        "day, is credited with a quality workout. Change one in daybreak; the next pull "
+        "follows it.</p>" + sessions_table + "<h2>Judged from heart rate</h2>"
+        "<p class='note'>Days the model credited from whole-day heart-rate figures alone, "
+        "before judging was retired on 2026-12-23. Remove drops the credit.</p>"
         + judged_table
         + "</body></html>"
     )

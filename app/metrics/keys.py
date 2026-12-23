@@ -27,6 +27,8 @@ DAILY_KEYS = frozenset(
         "manual_note",
         "judged_workout",
         "judged_reason",
+        "daybreak_workout",
+        "daybreak_kind",
         "sleep_hours",
         "sleep_win",
         "steps",

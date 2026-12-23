@@ -60,6 +60,12 @@ class PullConfig:
 
 
 @dataclass(frozen=True)
+class DaybreakConfig:
+    poll_minutes: int = 15
+    window_days: int = 35
+
+
+@dataclass(frozen=True)
 class ServerConfig:
     host: str
     port: int
@@ -182,6 +188,9 @@ class Settings:
     metrics: MetricsConfig = MetricsConfig()
     city: CityConfig = CityConfig()
     judge_model: str = ""
+    daybreak_url: str = ""
+    daybreak_read_token: str = ""
+    daybreak: DaybreakConfig = DaybreakConfig()
     week_target_from: tuple[tuple[date, int], ...] = ()
 
     def week_target_for(self, week_start: date) -> int:
@@ -215,6 +224,19 @@ def _env_switch(name: str, default: bool) -> bool:
 
 def _fail(key: str, value: object, want: str) -> ValueError:
     return ValueError(f"config {key} must be {want}, not {value!r}")
+
+
+DAYBREAK_MAX_WINDOW_DAYS = 400
+
+
+def _daybreak_window(value: object) -> int:
+    """Days back each daybreak pull asks for; daybreak's route refuses more than 400."""
+    days = _whole("daybreak.window_days", value, 1)
+    if days > DAYBREAK_MAX_WINDOW_DAYS:
+        raise ValueError(
+            f"daybreak.window_days must be at most {DAYBREAK_MAX_WINDOW_DAYS}, not {days}"
+        )
+    return days
 
 
 def _whole(key: str, value: object, minimum: int) -> int:
@@ -533,4 +555,12 @@ def load_settings(config_path: Path | None = None) -> Settings:
         metrics=_metrics(raw),
         city=_city(raw),
         judge_model=str(raw.get("judge", {}).get("model", "")),
+        daybreak_url=os.environ.get("DAYBREAK_URL", "").strip(),
+        daybreak_read_token=os.environ.get("DAYBREAK_READ_TOKEN", "").strip(),
+        daybreak=DaybreakConfig(
+            poll_minutes=_whole(
+                "daybreak.poll_minutes", raw.get("daybreak", {}).get("poll_minutes", 15), 1
+            ),
+            window_days=_daybreak_window(raw.get("daybreak", {}).get("window_days", 35)),
+        ),
     )

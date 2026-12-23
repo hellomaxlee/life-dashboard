@@ -284,7 +284,7 @@ def fact_options(payload: Payload) -> list[str]:
             ]
         elif day.get("quality_workout") and _credited_without_load(day, d["targets"]):
             word = week.get("dots_word")
-            how = "logged by hand" if day.get("manual_workout") else "judged from heart rate"
+            how = _credit_words(day)
             core = [f"yesterday's dot was {how}, {sleep_text}."]
             if word and word != "no":
                 core.insert(0, f"yesterday made the {word} dot {week['relation']}, {how}.")
@@ -326,10 +326,22 @@ def fact_options(payload: Payload) -> list[str]:
     return options
 
 
+CREDIT_FLAGS = (
+    ("manual_workout", "logged by hand"),
+    ("daybreak_workout", "logged in daybreak"),
+    ("judged_workout", "judged from heart rate"),
+)
+
+
+def _credit_words(day: dict) -> str:
+    """How the dot was credited, in the engine's order of precedence."""
+    return next(words for flag, words in CREDIT_FLAGS if day.get(flag) is True)
+
+
 def _credited_without_load(day: dict, targets: dict) -> bool:
-    """The dot came from a manual override or the judge, not a scored workout: no load, or
-    a load under the bar, so no line may speak of heart-rate load."""
-    if day.get("manual_workout") is not True and day.get("judged_workout") is not True:
+    """The dot came from a manual override, daybreak or the judge, not a scored workout: no
+    load, or a load under the bar, so no line may speak of heart-rate load."""
+    if not any(day.get(flag) is True for flag, _ in CREDIT_FLAGS):
         return False
     load, bar = day.get("workout_load"), targets.get("load_bar")
     return load is None or (bar is not None and load < bar)

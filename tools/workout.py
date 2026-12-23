@@ -24,6 +24,7 @@ from datetime import date
 
 from app.config import Settings, load_settings
 from app.db import SchemaMismatch, connect_live
+from app.ingest import daybreak
 from app.metrics import judge, manual
 from app.metrics.calendar import week_start
 from app.metrics.engine import recompute
@@ -85,6 +86,9 @@ def list_overrides(conn) -> int:
             f"{row.reason or row.error}"
             f"  judged {row.created_at_utc}"
         )
+    for session in daybreak.read_sessions(conn):
+        if session.credits:
+            print(f"{session.day_local}  daybreak {session.kind}  done {session.ended_at_utc}")
     return 0
 
 
