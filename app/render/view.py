@@ -125,6 +125,8 @@ class DayView:
     # without a reading, so missing data never draws the cue.
     bandwidth_low: bool = False
     bandwidth_lamp: float | None = None
+    # Rotation screens left out of the sequence on this day (`[device.hidden_until]`).
+    hidden_screens: tuple[str, ...] = ()
 
 
 def _number(value: Any) -> float | None:
@@ -228,7 +230,7 @@ def view_from_metrics(
     return DayView(
         day_local=day_local,
         home_tz=settings.home_tz,
-        week_target=settings.week_target,
+        week_target=settings.week_target_for(date.fromisoformat(week_start(day_local))),
         week_dots=_whole(weekly.get(WEEK_QUALITY_WORKOUTS)),
         streak_weeks=_whole(weekly.get(WEEKS_HIT_STREAK)),
         today_dot=quality if isinstance(quality, bool) else None,

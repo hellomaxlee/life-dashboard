@@ -10,6 +10,9 @@ day's workout minutes from `activities` when the engine did not write `workout_m
 the dot is Max's own word, so no heart-rate load stands behind it; the note is not passed.
 `day.judged_workout` is true when the model credited the day from its whole-day heart-rate
 figures (app/metrics/judge.py): again no load stands behind it; the reason is not passed.
+`day.daybreak_workout` is true when daybreak recorded the day as done
+(app/ingest/daybreak.py): the dot is the app's record of a finished session, not a
+heart-rate load; the kind and the finish time are not passed.
 `targets.load_bar` is the described week's `load_bar` as the engine stored it.
 Everything else is a label derived in code (cell, lens, dot word, weekday, week relation);
 labels carry no numbers. `numbers()` is the set the grounding gate checks against.
@@ -189,6 +192,7 @@ def _day_block(row: dict[str, Any] | None, book_title: str | None) -> dict[str, 
         "workout_load": _num(row.get("workout_load"), 0),
         "manual_workout": _flag(row.get("manual_workout")),
         "judged_workout": _flag(row.get("judged_workout")),
+        "daybreak_workout": _flag(row.get("daybreak_workout")),
         "workout_minutes": _num(row.get("workout_minutes"), 0),
         "sleep_hours": _truncated(row.get("sleep_hours")),
         "sleep_win": _flag(row.get("sleep_win")),
@@ -335,7 +339,7 @@ def build_payload(conn: sqlite3.Connection, settings: Settings, shown_day: str) 
     block = _day_block(day_row, title)
     if block["workout_minutes"] is None and (block["workout_count"] or 0) > 0:
         block["workout_minutes"] = _workout_minutes(conn, day.isoformat(), settings.home_tz)
-    week = _week_block(week_row, previous, settings.week_target, relation)
+    week = _week_block(week_row, previous, settings.week_target_for(monday), relation)
     cell = classify(day_row, week_row, previous, before)
 
     data: dict[str, Any] = {

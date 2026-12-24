@@ -4,6 +4,7 @@ import os
 import re
 import tomllib
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -56,6 +57,12 @@ class ClaudeUsageConfig:
 class PullConfig:
     health_interval_hours: int
     goodreads: str
+
+
+@dataclass(frozen=True)
+class DaybreakConfig:
+    poll_minutes: int = 15
+    window_days: int = 35
 
 
 @dataclass(frozen=True)
@@ -118,6 +125,15 @@ class DeviceConfig:
     night_from: str = "22:00"
     night_until: str = "05:30"
     fetch_clips: bool = False
+    hidden_until: tuple[tuple[str, date], ...] = ()
+
+    def hidden_on(self, day: date) -> tuple[str, ...]:
+        """The rotation screens left out on `day`: each `[device.hidden_until]` entry whose
+        date, the first day the screen is shown again, is still ahead."""
+        return tuple(name for name, back in self.hidden_until if day < back)
+
+
+HIDEABLE_SCREENS = ("city", "week", "month", "books")
 
 
 @dataclass(frozen=True)
@@ -172,6 +188,19 @@ class Settings:
     metrics: MetricsConfig = MetricsConfig()
     city: CityConfig = CityConfig()
     judge_model: str = ""
+    daybreak_url: str = ""
+    daybreak_read_token: str = ""
+    daybreak: DaybreakConfig = DaybreakConfig()
+    week_target_from: tuple[tuple[date, int], ...] = ()
+
+    def week_target_for(self, week_start: date) -> int:
+        """The weekly target for the week starting `week_start`: the latest
+        `[week.target_from]` entry on or before it, else `week_target`."""
+        target = self.week_target
+        for since, value in self.week_target_from:
+            if since <= week_start:
+                target = value
+        return target
 
 
 def _resolve(path_str: str) -> Path:
@@ -197,6 +226,19 @@ def _fail(key: str, value: object, want: str) -> ValueError:
     return ValueError(f"config {key} must be {want}, not {value!r}")
 
 
+DAYBREAK_MAX_WINDOW_DAYS = 400
+
+
+def _daybreak_window(value: object) -> int:
+    """Days back each daybreak pull asks for; daybreak's route refuses more than 400."""
+    days = _whole("daybreak.window_days", value, 1)
+    if days > DAYBREAK_MAX_WINDOW_DAYS:
+        raise ValueError(
+            f"daybreak.window_days must be at most {DAYBREAK_MAX_WINDOW_DAYS}, not {days}"
+        )
+    return days
+
+
 def _whole(key: str, value: object, minimum: int) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
         raise _fail(key, value, f"a whole number of at least {minimum}")
@@ -215,6 +257,41 @@ def _flag(key: str, value: object) -> bool:
     if not isinstance(value, bool):
         raise _fail(key, value, "true or false (no quotes)")
     return value
+
+
+def _week_targets(value: object) -> tuple[tuple[date, int], ...]:
+    key = "week.target_from"
+    if not isinstance(value, dict):
+        raise _fail(key, value, "a table of Monday = workouts")
+    out = []
+    for since, target in value.items():
+        whole = isinstance(target, int) and not isinstance(target, bool) and target >= 1
+        try:
+            monday = date.fromisoformat(str(since))
+        except ValueError:
+            monday = None
+        if monday is None or monday.weekday() != 0 or not whole:
+            raise _fail(
+                f"{key}.{since}", target, "a Monday (YYYY-MM-DD) = a whole number of workouts"
+            )
+        out.append((monday, target))
+    return tuple(sorted(out))
+
+
+def _hidden_until(value: object) -> tuple[tuple[str, date], ...]:
+    key = "device.hidden_until"
+    if not isinstance(value, dict):
+        raise _fail(key, value, "a table of screen = the day it returns")
+    out = []
+    for name, back in value.items():
+        try:
+            day = date.fromisoformat(back) if isinstance(back, str) else None
+        except ValueError:
+            day = None
+        if name not in HIDEABLE_SCREENS or day is None:
+            raise _fail(f"{key}.{name}", back, f"one of {', '.join(HIDEABLE_SCREENS)} = YYYY-MM-DD")
+        out.append((name, day))
+    return tuple(sorted(out))
 
 
 def _books_targets(value: object) -> tuple[tuple[int, int], ...]:
@@ -390,6 +467,7 @@ def load_settings(config_path: Path | None = None) -> Settings:
             calibrate=_flag("workout.calibrate", raw["workout"].get("calibrate", True)),
         ),
         week_target=int(raw["week"]["target"]),
+        week_target_from=_week_targets(raw["week"].get("target_from", {})),
         sleep_target_hours=float(raw["sleep"]["target_hours"]),
         sleep_max_hours=float(raw["sleep"]["max_hours"]),
         books=BooksConfig(
@@ -468,6 +546,7 @@ def load_settings(config_path: Path | None = None) -> Settings:
             night_until=_clock(
                 "device.night_until", raw.get("device", {}).get("night_until", "05:30")
             ),
+            hidden_until=_hidden_until(raw.get("device", {}).get("hidden_until", {})),
             fetch_clips=_flag(
                 "device.fetch_clips", raw.get("device", {}).get("fetch_clips", False)
             ),
@@ -476,4 +555,12 @@ def load_settings(config_path: Path | None = None) -> Settings:
         metrics=_metrics(raw),
         city=_city(raw),
         judge_model=str(raw.get("judge", {}).get("model", "")),
+        daybreak_url=os.environ.get("DAYBREAK_URL", "").strip(),
+        daybreak_read_token=os.environ.get("DAYBREAK_READ_TOKEN", "").strip(),
+        daybreak=DaybreakConfig(
+            poll_minutes=_whole(
+                "daybreak.poll_minutes", raw.get("daybreak", {}).get("poll_minutes", 15), 1
+            ),
+            window_days=_daybreak_window(raw.get("daybreak", {}).get("window_days", 35)),
+        ),
     )

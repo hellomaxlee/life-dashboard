@@ -171,6 +171,7 @@ def view_from_db(conn: sqlite3.Connection, settings: Settings, day_local: str) -
         month_feature=month_feature_for(conn, day_local),
         city=city_for(conn, day_local),
         month_wins=month_wins_for(conn, day_local),
+        hidden_screens=settings.device.hidden_on(date.fromisoformat(day_local)),
     )
     if has_health_data(view):
         return view

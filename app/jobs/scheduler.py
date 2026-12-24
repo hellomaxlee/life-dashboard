@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
+import httpx
 from apscheduler.jobstores.base import JobLookupError
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
@@ -23,7 +24,7 @@ from apscheduler.triggers.interval import IntervalTrigger
 from app.city import fetch as city_fetch
 from app.city.parse import ParseError as CityParseError
 from app.config import Settings
-from app.ingest import goodreads
+from app.ingest import daybreak, goodreads
 from app.ingest.claude_usage import read_usage_file
 from app.jobs.rotation import (
     ROTATION_FALLBACK_S,
@@ -35,7 +36,7 @@ from app.jobs.rotation import (
     device_adapter,
 )
 from app.jobs.sleepwatch import SleepWatcher, user_present
-from app.metrics.job import RECOMPUTE_JOB, ROLLOVER_JOB, run_recompute
+from app.metrics.job import RECOMPUTE_JOB, ROLLOVER_JOB, recompute_soon, run_recompute
 from app.month import store as month_store
 from app.month.generate import ensure_month_feature
 from app.render.adapters import served
@@ -49,6 +50,9 @@ USAGE_JOB = "claude_usage_watch"
 BACKUP_JOB = "nightly_backup"
 BACKUP_CHECK_JOB = "backup_overdue_check"
 GOODREADS_JOB = "goodreads_poll"
+DAYBREAK_JOB = "daybreak_poll"
+DAYBREAK_ERRORS = (daybreak.DaybreakError, httpx.HTTPError)
+DAYBREAK_FIRST_DELAY = timedelta(seconds=40)
 SUMMARY_JOB = "daily_summary"
 MONTH_JOB = "month_feature"
 CORE_JOBS = frozenset(
@@ -229,6 +233,23 @@ def run_goodreads_poll(settings: Settings, open_conn: OpenConn) -> goodreads.Pol
     return result
 
 
+def run_daybreak_poll(
+    settings: Settings, open_conn: OpenConn, scheduler: object | None = None
+) -> daybreak.PollResult:
+    """Pull daybreak's sessions; a pull that stored anything brings the recompute forward,
+    so a session finished at 6:30 is a dot on the panel within the poll interval."""
+    conn = open_conn()
+    try:
+        result = daybreak.poll_daybreak(conn, settings)
+    finally:
+        conn.close()
+    if result.status != "duplicate":
+        log.info("%s: %s (%d sessions)", DAYBREAK_JOB, result.status, result.sessions)
+    if result.status == "ok":
+        recompute_soon(scheduler)
+    return result
+
+
 def run_daily_summary(settings: Settings, open_conn: OpenConn) -> str:
     """Write today's summary (home-timezone day). Stored line → no model call."""
     day = local_day(now_utc(), settings.home_tz)
@@ -397,6 +418,19 @@ def build_scheduler(
                 misfire_grace_time=GOODREADS_MISFIRE_GRACE_S,
                 **first_run,
             )
+    if daybreak.configured(settings):
+        scheduler.add_job(
+            guarded(
+                DAYBREAK_JOB,
+                lambda: run_daybreak_poll(settings, open_conn, scheduler),
+                stats,
+                quiet=DAYBREAK_ERRORS,
+            ),
+            IntervalTrigger(minutes=settings.daybreak.poll_minutes, timezone=tz),
+            id=DAYBREAK_JOB,
+            misfire_grace_time=settings.daybreak.poll_minutes * 60,
+            next_run_time=moment + DAYBREAK_FIRST_DELAY,
+        )
     summary_hour, summary_minute = parse_hh_mm(settings.summary.time)
     first_summary = {}
     if summary_overdue(settings, open_conn, moment):

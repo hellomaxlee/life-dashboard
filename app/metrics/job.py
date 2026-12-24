@@ -10,6 +10,7 @@ from datetime import datetime
 from typing import Any
 
 from app.config import Settings
+from app.ingest.daybreak import read_sessions
 from app.metrics import judge
 from app.metrics.engine import RecomputeResult, recompute, scored_days
 from app.summary.run import make_client
@@ -37,14 +38,15 @@ def judge_before(
     now: datetime | None = None,
 ) -> judge.JudgeRun:
     """Judge the unjudged days of the two-week window (notes.txt § Goal model, Judged
-    workout). Days scored at the bar (from the raw series, not the stale metrics row) or
-    credited by hand are skipped, so the engine's precedence holds before a call is ever
-    made. No client or no `[judge] model`, no calls."""
+    workout). Days scored at the bar (from the raw series, not the stale metrics row),
+    credited by hand or credited by daybreak are skipped, so the engine's precedence holds
+    before a call is ever made. No client or no `[judge] model`, no calls."""
     if client is None or not settings.judge_model:
         return judge.JudgeRun()
     skip = scored_days(conn, settings) | {
         row["day_local"] for row in conn.execute("SELECT day_local FROM manual_workouts")
     }
+    skip |= {session.day_local for session in read_sessions(conn) if session.credits}
     return judge.judge_window(conn, settings, client, skip, now)
 
 

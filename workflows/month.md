@@ -23,6 +23,10 @@ The request carries the month, the year and the titles and themes of earlier fea
 Nothing of Max's is in it: no metrics, no dates of his, no health data. That is why the spec
 bans digits in the feature's text.
 
+Stored ahead: every month through 2027-12 holds a drafted feature (2027-04 to 2027-12 chosen by
+two independent auditors from fifteen candidates, 2026-12-11; drafts, sheets and both reports
+are under `data/month_drafts/`), so the scheduler job makes no call before January 2028.
+
 ## Commands
 
 ```sh
@@ -39,8 +43,10 @@ schema mismatch).
 
 ## When it runs by itself
 
-Scheduler job `month_feature`: daily at 00:20 home time (misfire grace 20 h), and five
+Scheduler job `month_feature`: hourly at :20 (misfire grace 30 min), and five
 minutes after a service start when the month has no feature. A stored feature means no call.
+A run on a dark wake (lid closed, `pmset` reports the user not active) is deferred to the
+next hour with no attempt row.
 
 ## Spend and the guard
 

@@ -17,6 +17,12 @@ calibrate = false
 [week]
 target = 3
 
+# The target from a given Monday on; a week before the first date here keeps `target`, so
+# weeks already scored are not rescored (Max, 2026-12-08: "increase the number of workout
+# bubbles per week to 5").
+[week.target_from]
+2026-12-07 = 5
+
 [sleep]
 target_hours = 7.0
 # A night shown as more than this is over the band: yellow on the frame and not a sleep win
@@ -80,11 +86,19 @@ price_cache_write_per_mtok = 5.0
 similarity_threshold = 0.5
 
 # The judged workout (app/metrics/judge.py): the model that reads a day's heart-rate
-# aggregates. Spend is counted against the [summary] cap above, priced at this model's own
-# rate (app/summary/spend.py RATES; an id missing there is priced at the [summary] rates,
-# which overstate every cheaper model's, so the cap errs safe). Pinned here, never in code.
+# aggregates. Retired 2026-12-23 (Max: daybreak's done days are "much more reliable"): an
+# empty model means no day is judged and no call is made. Credits already judged stand and
+# can still be removed on /workouts. It was "claude-haiku-4-5"; a model set here is priced
+# at its own rate against the [summary] cap (app/summary/spend.py RATES).
 [judge]
-model = "claude-haiku-4-5"
+model = ""
+
+# Daybreak (app/ingest/daybreak.py): the days Max's workout app recorded as done. The origin
+# and the read token are DAYBREAK_URL and DAYBREAK_READ_TOKEN in .env; with either empty
+# there is no poll. Each poll asks for the last `window_days` days through today.
+[daybreak]
+poll_minutes = 15
+window_days = 35
 
 [scheduler]
 enabled = true
@@ -130,6 +144,12 @@ night_until = "05:30"
 # second, but as of 2026-10-06 it then shows its own cloud channel ("HOT" heart) instead of
 # the GIF, whatever the GIF's form. Leave false until a watched test shows a fetched GIF.
 fetch_clips = false
+
+# A rotation screen left off the panel until the day named, the first day it shows again
+# (city, week, month or books). Max, 2026-12-11: "get rid of the bookshelf/worm/quote panel
+# for the rest of 2026". The page stays on /preview and the summary is still written.
+[device.hidden_until]
+books = "2027-01-01"
 
 # The city panel (workflows/city.md): MTA service alerts for the lines Max rides and the
 # day's weather. Display-only; nothing here is a metric. latitude/longitude are Astoria

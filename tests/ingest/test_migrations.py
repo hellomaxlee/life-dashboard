@@ -27,6 +27,7 @@ EXPECTED_TABLES = {
     "manual_workouts",
     "judged_workouts",
     "hr_minutes",
+    "daybreak_sessions",
 }
 
 

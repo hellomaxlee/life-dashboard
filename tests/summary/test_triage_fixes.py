@@ -35,6 +35,7 @@ EXPECTED_KEYS = {
     "day.book_finished",
     "day.book_title",
     "day.judged_workout",
+    "day.daybreak_workout",
     "day.manual_workout",
     "day.quality_workout",
     "day.sleep_hours",
