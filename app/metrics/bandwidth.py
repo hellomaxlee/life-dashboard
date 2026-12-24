@@ -2,8 +2,9 @@
 
 Two terms for last night. Sleep is scored on Max's own bands (2026-11-20: "it's not too
 much about deprivation that is the issue for me, but rather oversleeping"): +2 from 7 to
-8.5 hours, 0 from 6 to 6.5 and from 9 to 9.5, -2 at 5.5 and at 10, straight lines between,
-down to -3 at 4.5 and at 11 and flat beyond. Sleeping heart rate is a robust z against his
+8.5 hours, -2 at 5.5 and at 10, one straight line down each side between them (0 at 6.25
+and at 9.25, with no flat stretch: Max, 2026-12-24), down to -3 at 4.5 and at 11 and flat
+beyond. Sleeping heart rate is a robust z against his
 prior four weeks (median, 1.4826 x MAD with a floor), clamped to [-3, 3]. An absent term
 contributes 0 and the weights are never renormalised.
 
@@ -43,12 +44,8 @@ MAD_TO_SD = 1.4826
 SLEEP_KNOTS: tuple[tuple[float, float], ...] = (
     (4.5, -3.0),
     (5.5, -2.0),
-    (6.0, 0.0),
-    (6.5, 0.0),
     (7.0, 2.0),
     (8.5, 2.0),
-    (9.0, 0.0),
-    (9.5, 0.0),
     (10.0, -2.0),
     (11.0, -3.0),
 )

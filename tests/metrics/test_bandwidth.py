@@ -92,18 +92,19 @@ BANDS = [
     (4.5, 25.0),
     (5.0, 29.17),
     (5.5, 33.33),
-    (5.75, 41.67),
-    (6.0, 50.0),
-    (6.03, 50.0),
-    (6.5, 50.0),
-    (6.75, 58.33),
+    (5.75, 38.89),
+    (6.0, 44.44),
+    (6.25, 50.0),
+    (6.5, 55.56),
+    (6.75, 61.11),
     (7.0, 66.67),
     (7.75, 66.67),
     (8.5, 66.67),
-    (8.75, 58.33),
-    (9.0, 50.0),
-    (9.5, 50.0),
-    (9.75, 41.67),
+    (8.75, 61.11),
+    (9.0, 55.56),
+    (9.25, 50.0),
+    (9.5, 44.44),
+    (9.75, 38.89),
     (10.0, 33.33),
     (10.5, 29.17),
     (11.0, 25.0),
@@ -113,26 +114,38 @@ BANDS = [
 
 @pytest.mark.parametrize(("hours", "expected"), BANDS)
 def test_sleep_is_scored_on_maxs_bands_with_an_ordinary_heart_rate(hours, expected):
-    """Green from 7 to 8.5 h, the middle from 6 to 6.5 and 9 to 9.5, the cue line at 5.5
-    and at 10: too much sleep costs what too little does."""
+    """Green from 7 to 8.5 h, the middle at 6.25 and at 9.25, the cue line at 5.5 and at
+    10: too much sleep costs what too little does."""
     assert score(hours, 55.0)["bandwidth"] == expected
     assert score(hours, 55.0)["bandwidth_low"] is (expected <= 33.33)
 
 
 def test_the_bands_are_one_unbroken_line():
-    """No jump anywhere: 0.01 h moves the sleep term by at most 0.04 (the steepest side
-    falls 2 in half an hour), a third of a point."""
+    """No jump anywhere: 0.01 h moves the sleep term by at most 0.0267 (each side moves 4
+    in an hour and a half), under a quarter of a point."""
     values = [sleep_band_z(k / 100) for k in range(1, 1601)]
-    assert max(abs(b - a) for a, b in pairwise(values)) <= 0.04 + 1e-9
+    assert max(abs(b - a) for a, b in pairwise(values)) <= 4 / 150 + 1e-9
     assert (min(values), max(values)) == (-3.0, 2.0)
     assert sleep_band_z(7.75) == sleep_band_z(7.0) == sleep_band_z(8.5) == 2.0
 
 
+def test_no_two_nights_outside_the_green_band_score_alike_on_one_side():
+    """Max, 2026-12-24: 6 h 01 and 6 h 29 were one score, and so were 9 h 01 and 9 h 29.
+    Between the ends at 4.5 and 11 the only flat stretch is the green band."""
+    rising = [sleep_band_z(k / 100) for k in range(450, 701)]
+    falling = [sleep_band_z(k / 100) for k in range(850, 1101)]
+    assert all(b > a for a, b in pairwise(rising))
+    assert all(b < a for a, b in pairwise(falling))
+    assert sleep_band_z(6.25) == sleep_band_z(9.25) == 0.0
+    assert sleep_band_z(6 + 29 / 60) - sleep_band_z(6 + 1 / 60) == pytest.approx(56 / 45)
+    assert sleep_band_z(9 + 1 / 60) - sleep_band_z(9 + 29 / 60) == pytest.approx(56 / 45)
+
+
 def test_the_cue_is_decided_on_the_z_sum_not_on_the_rounded_score():
     """A z sum of -1.9999 stores 33.33 like the line itself, and is off."""
-    near = score(5.75, 56.9998)
+    near = score(5.875, 56.9998)
     assert (near["bandwidth"], near["bandwidth_low"]) == (33.33, False)
-    for hours, rate in ((5.6, 55.8), (5.9, 58.2), (9.9, 55.8), (5.75, 57.0)):
+    for hours, rate in ((5.65, 55.8), (6.1, 58.2), (9.85, 55.8), (5.875, 57.0)):
         tie = score(hours, rate)
         assert (tie["bandwidth"], tie["bandwidth_low"]) == (33.33, True), (hours, rate)
 
@@ -149,7 +162,7 @@ def test_an_absent_term_adds_nothing_and_the_other_is_not_reweighted():
     assert (alone["bandwidth"], alone["bandwidth_low"]) == (37.5, False)
     assert alone["bandwidth_trace"]["sleep"] is None
     assert score(None, 59.0)["bandwidth_low"] is True
-    sleep_only = score(5.75, None)
+    sleep_only = score(5.875, None)
     assert (sleep_only["bandwidth"], sleep_only["bandwidth_low"]) == (41.67, False)
 
 
@@ -181,9 +194,9 @@ def test_a_censored_night_never_lowers_the_score():
 def test_a_censored_night_cannot_lower_the_heart_rate_term_either():
     """Half a night's median runs high (the first half sits about 2 bpm over the second),
     so a raised rate on a censored night is 0, and a lower one still counts."""
-    assert score(6.0, 61.0, censored=True)["bandwidth"] == 50.0
-    assert score(6.0, 61.0)["bandwidth"] == 25.0
-    assert score(6.0, 53.0, censored=True)["bandwidth"] == 58.33
+    assert score(6.25, 61.0, censored=True)["bandwidth"] == 50.0
+    assert score(6.25, 61.0)["bandwidth"] == 25.0
+    assert score(6.25, 53.0, censored=True)["bandwidth"] == 58.33
     assert score(4.0, 70.0, censored=True)["bandwidth_low"] is False
 
 
@@ -205,7 +218,7 @@ def test_an_impossible_sleeping_heart_rate_is_absent(rate):
     out = score(None, rate)
     assert out["bandwidth"] is None
     assert json.dumps(out, allow_nan=False)
-    assert score(5.75, rate)["bandwidth"] == 41.67
+    assert score(5.875, rate)["bandwidth"] == 41.67
 
 
 def test_yesterdays_cue_is_carried_only_while_today_awaits_its_night():
@@ -240,11 +253,11 @@ def test_censored_nights_stay_out_of_the_heart_rate_history():
     hours, nights = history()
     for k in range(1, 4):
         nights[DAY - timedelta(days=k)] = NightSignal(55.0, 40, True)
-    thin = score(6.0, 57.0, base=(hours, nights))["bandwidth_trace"]
+    thin = score(6.25, 57.0, base=(hours, nights))["bandwidth_trace"]
     assert thin["sleep"] is not None and thin["sleep_hr"] is None
     for k in range(15, 18):
         nights[DAY - timedelta(days=k)] = NightSignal(55.0, 40, False)
-    assert score(6.0, 57.0, base=(hours, nights))["bandwidth_trace"]["sleep_hr"]["history"] == 14
+    assert score(6.25, 57.0, base=(hours, nights))["bandwidth_trace"]["sleep_hr"]["history"] == 14
 
 
 def test_the_scale_is_the_mad_when_it_is_wider_than_the_floor():
@@ -252,7 +265,7 @@ def test_the_scale_is_the_mad_when_it_is_wider_than_the_floor():
     hours, nights = history()
     for k, day in enumerate(sorted(nights)):
         nights[day] = NightSignal(52.0 if k % 2 else 58.0, 40, False)
-    trace = score(6.0, 59.0, base=(hours, nights))["bandwidth_trace"]["sleep_hr"]
+    trace = score(6.25, 59.0, base=(hours, nights))["bandwidth_trace"]["sleep_hr"]
     assert trace["scale"] == 4.45
     assert trace["z"] == pytest.approx(-4 / (1.4826 * 3), abs=1e-4)
 
@@ -260,9 +273,9 @@ def test_the_scale_is_the_mad_when_it_is_wider_than_the_floor():
 def test_only_the_prior_28_days_are_history():
     hours, nights = history(nights=28)
     nights[DAY - timedelta(days=29)] = NightSignal(100.0, 40, False)
-    assert score(6.0, 55.0, base=(hours, nights))["bandwidth_trace"]["sleep_hr"]["history"] == 28
+    assert score(6.25, 55.0, base=(hours, nights))["bandwidth_trace"]["sleep_hr"]["history"] == 28
     nights[DAY + timedelta(days=1)] = NightSignal(100.0, 40, False)
-    assert score(6.0, 55.0, base=(hours, nights))["bandwidth"] == 50.0
+    assert score(6.25, 55.0, base=(hours, nights))["bandwidth"] == 50.0
 
 
 HOSTILE = (float("nan"), float("inf"), float("-inf"), 0.0, -4.0, 1e308, 16.0, 16.01, 5e-324)
@@ -323,7 +336,7 @@ def test_one_wobble_in_an_input_moves_the_score_by_a_bounded_amount():
         a, b = score(tenth / 10, 55.0)["bandwidth"], score(tenth / 10 + 0.1, 55.0)["bandwidth"]
         assert abs(b - a) <= 3.35
     for rate in range(40, 80):
-        a, b = score(6.0, float(rate))["bandwidth"], score(6.0, rate + 1.0)["bandwidth"]
+        a, b = score(6.25, float(rate))["bandwidth"], score(6.25, rate + 1.0)["bandwidth"]
         assert abs(b - a) <= 4.18
 
 
@@ -474,7 +487,7 @@ def test_a_night_the_watch_left_early_does_not_draw_the_cue_through_the_engine(d
 def test_the_score_is_an_engine_key_and_never_reaches_the_summary_model(db, settings):
     assert BANDWIDTH_KEYS <= DAILY_KEYS
     stored_history(db)
-    store_night(db, DAY, 5.6, 57.5)
+    store_night(db, DAY, 5.65, 57.5)
     db.commit()
     recompute(db, settings, DAY.isoformat(), NOW)
     assert daily(db, DAY)["bandwidth"] == 26.25

@@ -50,17 +50,21 @@ $c$ & Censored: no heart-rate reading in the 90 minutes after the night ends,
 Max's ruling of 20 November 2026: too much sleep costs what too little does
 (``it's not too much about deprivation that is the issue for me, but rather
 oversleeping''). The term is his bands, joined by straight lines and flat beyond
-either end:
+either end. Until 24 December 2026 it also had knots at 0 for 6, 6.5, 9 and 9.5
+hours, which left two flat half hours; Max asked for a gradient there instead
+(``a 6 hour and 1 minute night is the same as a 6 hour and 29 minute night''),
+so each side is now one line:
 \begin{center}
-\begin{tabular}{lrrrrrrrrrr}
+\begin{tabular}{lrrrrrr}
 \toprule
-Hours & 4.5 & 5.5 & 6.0 & 6.5 & 7.0 & 8.5 & 9.0 & 9.5 & 10.0 & 11.0 \\
-$z_s$ & $-3$ & $-2$ & 0 & 0 & $+2$ & $+2$ & 0 & 0 & $-2$ & $-3$ \\
+Hours & 4.5 & 5.5 & 7.0 & 8.5 & 10.0 & 11.0 \\
+$z_s$ & $-3$ & $-2$ & $+2$ & $+2$ & $-2$ & $-3$ \\
 \bottomrule
 \end{tabular}
 \end{center}
-So $z_s = +2$ from 7 to 8.5 hours, 0 from 6 to 6.5 and from 9 to 9.5, and $-2$
-at 5.5 and at 10. It uses no history, so it exists from the first night.
+So $z_s = +2$ from 7 to 8.5 hours, 0 at 6.25 and at 9.25, and $-2$ at 5.5 and
+at 10; outside 7 to 8.5 no two nights on one side between 4.5 and 11 hours score
+alike. It uses no history, so it exists from the first night.
 
 \section{The Heart-Rate Term}
 Let $H$ be the sleeping heart rates on days $d-28, \dots, d-1$, censored nights
@@ -153,8 +157,8 @@ is a jump by design: 16.01 hours is not a night.
 \begin{claim}[Bounded Sensitivity]
 One bpm moves $B$ by at most $25/6 \approx 4.17$ points, because
 $\sigma \ge 2.0$. A tenth of an hour of sleep moves it by at most
-$10/3 \approx 3.33$, on the steepest sides (5.5 to 6, 6.5 to 7, 8.5 to 9, 9.5 to
-10), and by nothing inside a band.
+$20/9 \approx 2.22$, on the steepest sides (5.5 to 7 and 8.5 to 10), and by
+nothing inside the green band.
 \end{claim}
 \begin{claim}[Missing Data]
 An absent term changes $B$ by exactly its own contribution; a censored night
