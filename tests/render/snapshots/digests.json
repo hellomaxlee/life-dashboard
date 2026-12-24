@@ -81,7 +81,7 @@
   },
   "rest__health-delayed__alive__peak/books": {
     "frames": 5,
-    "sha256": "cea561bc7c45605a8fa464fe51248f9753765b51b6c18fef8ffc59656fa5ec36"
+    "sha256": "b44fc5a264cdc367b9a7748594fc148cad2817c5db9699538c5ad352e3888248"
   },
   "rest__health-delayed__alive__peak/city": {
     "frames": 2,
@@ -141,7 +141,7 @@
   },
   "train__all-sources__alive__base/books": {
     "frames": 4,
-    "sha256": "183be7435742a07bf626b44fdf677cc53ad5d8d141e06145fbea9614768e2202"
+    "sha256": "4313d3f7b4682370fa792cff926b7d8131a4dfa0e40555647696856546b49c49"
   },
   "train__all-sources__alive__base/city": {
     "frames": 4,
@@ -161,7 +161,7 @@
   },
   "train__all-sources__alive__peak/books": {
     "frames": 5,
-    "sha256": "fdd35120b53c320277c4395aa685c06e9853e797f489abef067254804a8862be"
+    "sha256": "94918507b04ea2d809fd74941576d6e33eeec26f09cd6ee54f8f8a2f2760a192"
   },
   "train__all-sources__alive__peak/city": {
     "frames": 2,
@@ -181,7 +181,7 @@
   },
   "travel__health-delayed__alive__off/books": {
     "frames": 6,
-    "sha256": "85c9f7f5e9c5aaec1ea3524cd4d211816e7018c2da95499f2740a4eebe702a81"
+    "sha256": "9f04310736b7b93b195cb8bf72888e408f4a04fabaa8dd4152731d47e25849b3"
   },
   "travel__health-delayed__alive__off/city": {
     "frames": 2,

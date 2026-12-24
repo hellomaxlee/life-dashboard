@@ -72,7 +72,7 @@ The lamp's colour is a score of how much I have to give today, from ten things t
 
 ![The two heaviest terms as a surface: hours asleep by sleeping heart rate, in the lamp's colours](docs/images/bandwidth-surface.png)
 
-The plant on the shelf above it grows a little every week the workout streak continues.
+The plant on the shelf above it shoots up with the workout streak: full height and in bloom after two weeks, then vines and flowers over the shelves, wholly overgrown after about a quarter of a year.
 
 ## Stack
 

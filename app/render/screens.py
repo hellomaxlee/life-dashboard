@@ -49,6 +49,7 @@ from app.render.palette import (
     GOLD,
     GREEN,
     LABEL,
+    PINK,
     RED,
     RING,
     SECONDARY,
@@ -541,19 +542,24 @@ PLANT_CROWN = (
 )
 PLANT_STEM = "...g..."
 PLANT_LEAVES = (".ggg...", "...ggg.")
-PLANT_MAX_STREAK = 10
-PLANT_STOCK_STREAK = 3
+PLANT_BLOOM = "..f.f.."
+PLANT_ROWS_PER_WEEK = 5
+PLANT_MAX_STREAK = 2
+PLANT_STOCK_ROWS = 4
 
 
 def plant_rows(streak: int | None) -> tuple[str, ...]:
-    """The plant on the top shelf, one row of green taller for every week of the weeks-hit
-    streak (Max, 2026-11-20): a bare shoot at 0, the plant as first drawn at 3, and full
-    height, just under the header, from PLANT_MAX_STREAK on, after which `overgrowth` takes
-    over. Under the crown the stem puts
-    out a leaf every other row, left then right. With no streak on record it is the stock
-    plant, a decoration and not a count."""
-    weeks = PLANT_STOCK_STREAK if streak is None else max(0, min(streak, PLANT_MAX_STREAK))
-    height = weeks + 1
+    """The plant on the top shelf, PLANT_ROWS_PER_WEEK rows of green taller for every week
+    of the weeks-hit streak (Max, 2026-11-20; made to grow "really crazily", 2026-12-23, to
+    reinforce the habit): a bare shoot at 0, and full height, just under the header, with
+    its crown in bloom, from PLANT_MAX_STREAK on, after which `overgrowth` takes over. Under
+    the crown the stem puts out a leaf every other row, left then right. With no streak on
+    record it is the stock plant, a decoration and not a count."""
+    if streak is None:
+        height = PLANT_STOCK_ROWS
+    else:
+        weeks = max(0, min(streak, PLANT_MAX_STREAK))
+        height = 1 + weeks * PLANT_ROWS_PER_WEEK
     if height == 1:
         green: tuple[str, ...] = (PLANT_STEM,)
     elif height == 2:
@@ -566,6 +572,8 @@ def plant_rows(streak: int | None) -> tuple[str, ...]:
             for up in range(height - len(PLANT_CROWN))
         ]
         green = (*PLANT_CROWN, *reversed(stem))
+    if streak is not None and streak >= PLANT_MAX_STREAK:
+        green = (PLANT_BLOOM, *green[1:])
     return (*green, *PLANT_POT)
 
 
@@ -575,7 +583,8 @@ BUSH_Y = (10, TIER_BOARDS[0] - len(PLANT_POT) - 1)
 VINE_Y = TIER_BOARDS[0]
 LAMP_HEIGHT = 7
 LAMP_KEEP_OUT = (DECOR_X - 1, TIER_BOARDS[1] - LAMP_HEIGHT - 1, DECOR_X + 7, TIER_BOARDS[1] - 1)
-OVERGROWTH_PER_WEEK = 1.5
+OVERGROWTH_HEAD_START = 7
+BLOOMS: tuple[Color, ...] = (PINK, VIOLET)
 
 
 def _mix(x: int, y: int) -> int:
@@ -627,13 +636,23 @@ OVERGROWTH = _overgrowth_order()
 
 def overgrowth(streak: int | None) -> tuple[tuple[int, int], ...]:
     """The pixels of green beyond the potted plant: none through PLANT_MAX_STREAK weeks, then
-    three more every two weeks, in OVERGROWTH's order, until there is nowhere left to grow
-    (Max, 2026-11-20: "it's fine if it's totally overgrown ... if I follow the habit for 2
-    years"). A longer streak always holds every pixel of a shorter one."""
+    more every week than the week before (8, then 10, then 12 ...), in OVERGROWTH's order,
+    until there is nowhere left to grow, about a quarter of a year in (Max, 2026-11-20:
+    "it's fine if it's totally overgrown"; 2026-12-23: "grow really crazily"). A longer
+    streak always holds every pixel of a shorter one."""
     if streak is None or streak <= PLANT_MAX_STREAK:
         return ()
-    count = int((streak - PLANT_MAX_STREAK) * OVERGROWTH_PER_WEEK + 0.5)
-    return OVERGROWTH[:count]
+    weeks = streak - PLANT_MAX_STREAK
+    return OVERGROWTH[: weeks * (weeks + OVERGROWTH_HEAD_START)]
+
+
+def overgrowth_ink(x: int, y: int) -> Color:
+    """What grows at a pixel of the overgrowth: a leaf, a darker leaf, or one flower in
+    seven, fixed by the place so a longer streak never recolours a shorter one."""
+    mix = _mix(x, y)
+    if mix % 7 == 3:
+        return BLOOMS[(mix // 7) % len(BLOOMS)]
+    return LEAF_DARK if mix % 3 == 0 else GREEN
 
 
 LAMP = (
@@ -645,7 +664,14 @@ LAMP = (
     "...w...",
     "..www..",
 )
-DECOR_INK: dict[str, Color] = {"g": GREEN, "p": CORAL, "y": GOLD, "w": TEXT, "d": LEAF_DARK}
+DECOR_INK: dict[str, Color] = {
+    "g": GREEN,
+    "p": CORAL,
+    "y": GOLD,
+    "w": TEXT,
+    "d": LEAF_DARK,
+    "f": PINK,
+}
 # The lower shelf's tenant while a small goal leaves it bare (Max, 2026-11-22: "fill the
 # second row with a bookworm or something else for now"): a worm in glasses at an open book.
 BOOKWORM = (
@@ -772,7 +798,7 @@ def _books_base(view: DayView) -> Frame:
         fill_rect(frame, 0, board, SIZE - 1, board + 1, WOOD)
     streak = _count(view.streak_weeks)
     for x, y in overgrowth(streak):
-        pixels[x, y] = LEAF_DARK if _mix(x, y) % 3 == 0 else GREEN
+        pixels[x, y] = overgrowth_ink(x, y)
     _draw_decor(frame, 0, plant_rows(streak))
     _draw_decor(frame, 1, LAMP, {"y": lamp_shade(view)})
     if all(tier == 0 for tier, *_ in slots):
