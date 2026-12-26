@@ -59,16 +59,9 @@ Small wins and a completed week get a short celebration, sent to the panel as a 
 |---|---|---|
 | ![Workout sparkle](docs/images/sparkle-workout.gif) | ![Sleep sparkle](docs/images/sparkle-sleep.gif) | ![Week party](docs/images/party.gif) |
 
-## Design notes
-
-- The weekly target is five workouts, shown as five planets. Weeks before December 7, 2026 keep their target of three.
-- Every page sits on one ground color for the weekday, with words drawn directly on it.
-- Month features are stored through December 2027.
-- The Books screen is off the panel until January 2027.
-
 ## The lamp on the bookshelf
 
-The lamp's colour is a score of how much I have to give today, from ten things the watch already records. Most of the weight is last night: hours asleep against bands I set (too much sleep costs what too little does) and my heart rate while asleep against my own last four weeks. The rest is the nights before, how late I fell asleep, sleep stages, HRV, resting heart rate, training load, steps and daylight. Green is a good day, gold a middling one, red a day to go easy. The maths, with proofs that the score can never leave its range, is in [`additional/bandwidth-index.pdf`](additional/bandwidth-index.pdf).
+The lamp's color is a score of how much I have to give today, from ten things the watch already records. Most of the weight is last night: hours asleep against bands I set (too much sleep costs what too little does) and my heart rate while asleep against my own last four weeks. The rest is the nights before, how late I fell asleep, sleep stages, HRV, resting heart rate, training load, steps and daylight. Green is a good day, gold a middling one, red a day to go easy. The maths, with proofs that the score can never leave its range, is in [`additional/bandwidth-index.pdf`](additional/bandwidth-index.pdf).
 
 ![The two heaviest terms as a surface: hours asleep by sleeping heart rate, in the lamp's colours](docs/images/bandwidth-surface.png)
 
@@ -85,5 +78,3 @@ uv sync
 uv run fastapi dev app/main.py --port 8080
 uv run pytest
 ```
-
-The service currently runs on my MacBook, so the panel updates only while that machine is on.
