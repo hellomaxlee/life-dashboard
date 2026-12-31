@@ -50,6 +50,8 @@ HOLDING = "holding"
 RESUME_GAP_S = 60
 PARK_GRACE_S = 30
 PARK_WAIT_S = 20.0
+PARK_DIM_AHEAD = timedelta(hours=4)
+PARK_DIM_STEP = timedelta(minutes=15)
 SEND_LOG_SIZE = 80
 SEND_ERRORS = (PixooError,)
 
@@ -72,6 +74,14 @@ def brightness_at(now: datetime, settings: Settings) -> int:
     start, end = device.night_from, device.night_until
     night = start <= clock < end if start <= end else clock >= start or clock < end
     return device.night_brightness if night else device.brightness
+
+
+def park_brightness(now: datetime, settings: Settings) -> int:
+    """The level a sleeping host leaves on the panel: the dimmest the clock asks for from
+    now through PARK_DIM_AHEAD. Nothing can dim the panel once the host is asleep, so a lid
+    closed in the evening takes the night level with it (Max, 2026-12-30)."""
+    steps = PARK_DIM_AHEAD // PARK_DIM_STEP
+    return min(brightness_at(now + PARK_DIM_STEP * step, settings) for step in range(steps + 1))
 
 
 @dataclass(frozen=True)
@@ -221,7 +231,8 @@ class DeviceRotation:
         return self._hold_until or self._clock()
 
     def park(self) -> bool:
-        """The host is about to sleep: put up PARKED, Today with its dim "zz", and keep the
+        """The host is about to sleep: set the level of `park_brightness`, put up PARKED,
+        Today with its dim "zz", and keep the
         ticks of the next PARK_GRACE_S from sending anything after it. Waits PARK_WAIT_S for a
         send in flight; the sleep itself waits no longer than that for us. False when the
         wait ran out or the send failed, and the panel keeps whatever it showed. A second
@@ -241,6 +252,13 @@ class DeviceRotation:
             finally:
                 conn.close()
             clip = render_screen(PARKED, view, now)
+            level = park_brightness(now, self._settings)
+            if level != self._brightness:
+                try:
+                    self._adapter.set_brightness(level)
+                    self._brightness = level
+                except SEND_ERRORS as exc:
+                    log.error("display: could not dim for the park: %s", exc)
             try:
                 self._send(clip, PARKED, 1, 1, 0)
             except SEND_ERRORS as exc:

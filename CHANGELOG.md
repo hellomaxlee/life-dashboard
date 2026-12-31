@@ -5,6 +5,14 @@ Entry format: `## YYYY-MM-DD · <Title> (<Author>)` followed by terse bullets. N
 
 > The newest 14 entries are kept in full. Older entries are one line each under "Earlier entries"; their full text is in git history: `git show 1782f34:CHANGELOG.md` (`557e253` for the four condensed on 2026-12-24). When this file passes about 60 KB, condense the oldest full entries the same way.
 
+## 2026-12-30 · The panel goes to the night level when the Mac sleeps; night from 21:15; a daily refresh at 07:30 (Lucía Ferrer, Bartek Zieliński; framing Ingrid Halvorsen)
+- Max: "night time screen is way too bright (past ~9:15pm)"; "it should be on the dimmest visible setting at night, it's interfering a bit with my sleep"; "do a daily refresh at 7:30am no matter what. (pull from daybreak app)".
+- Cause, from `pmset -g log` against the config: the night level was already 1, the lowest that is not 0, but only a tick can send it, and the MacBook is asleep most evenings before the night begins (dark wakes of a few seconds, in which `Channel/SetBrightness` fails: 587 such lines in the err log). The parked panel kept the day level, 50, all night.
+- `park_brightness` (`app/jobs/rotation.py`): a park sets the dimmest level the clock asks for in the next four hours, then sends PARKED. A dim command that fails is logged and the park goes on. `night_from` is 21:15 (was 22:00).
+- `daily_refresh` (`app/jobs/scheduler.py`, `[daybreak] refresh_time = "07:30"`): the daybreak pull, then the recompute brought forward whether the pull stored anything, was a duplicate, or failed. Misfire grace 12 h.
+- Verified: `uv run pytest -q`; mutants red: `park_brightness` returning the level now; the refresh recomputing only on a stored pull. Service restarted at Max's word.
+- Not verified: the panel at night. No render or summary cycle, so no fixture combo. Open: a lid closed before 17:15 and not opened again still leaves the day level; a Mac asleep at 07:30 refreshes at its next wake, not at 07:30.
+
 ## 2026-12-24 · The sleep bands lose their two flat half hours (Bartek Zieliński; framing Ingrid Halvorsen)
 - Max: "a 6 hour and 1 minute night is the same as a 6 hour and 29 minute night. Don't you think there should be a gradient for this, as there is between 6.5 hours and 7 hours? The same question applies for the other side, where I'm risking oversleeping"; then "yes, go ahead and make the change".
 - `SLEEP_KNOTS` (`app/metrics/bandwidth.py`) drops the four knots at 0 (6, 6.5, 9, 9.5), so each side is one straight line: 5.5 h (−2) to 7 h (+2), 0 at 6.25; 8.5 h (+2) to 10 h (−2), 0 at 9.25. Green is still exactly 7 to 8.5, −2 is still reached at 5.5 and at 10, the tails are unchanged. Both scores read the same function (last night's term and the three-night mean of the fuller score; the stored two-term score).

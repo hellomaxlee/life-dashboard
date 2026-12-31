@@ -144,6 +144,7 @@ is no separate process to supervise. Config: `[scheduler]`, `[backup]`, `[metric
 | `metrics_rollover` | `metrics.rollover_time` (00:05 America/New_York) | the same recompute, so the new day's and (on Monday) the new week's rows exist when the renderer looks them up |
 | `goodreads_poll` | `pull.goodreads` (06:30 America/New_York), **only while `GOODREADS_RSS_URL` is set in `.env`**; plus once, three minutes after start, when no parsed feed arrived in the last 24 h | fetches the public `read` shelf widget (the shelf RSS is retired), archives it, upserts `books`; section 17 |
 | `daybreak_poll` | 40 s after start, then every `daybreak.poll_minutes` (15 min), **only while `DAYBREAK_URL` and `DAYBREAK_READ_TOKEN` are set in `.env`** | fetches daybreak's sessions for the last `daybreak.window_days` (35) days, archives the response, replaces those days in `daybreak_sessions`, and brings `metrics_recompute` forward when anything was stored; `workflows/workout.md` |
+| `daily_refresh` | `daybreak.refresh_time` (07:30 America/New_York), misfire grace 12 h, **registered with `daybreak_poll`** | the same pull, then `metrics_recompute` brought forward whether the pull stored anything, stored nothing or failed (Max, 2026-12-30: "at 7:30am no matter what"). A Mac asleep at 07:30 runs it when it next wakes |
 | `daily_summary` | `summary.time` (06:50 America/New_York), misfire grace 12 h | writes the line shown today, describing yesterday (the latest complete day), into today's `daily_metrics` row (model if a key is set and the cap allows, rule-based copy otherwise); a day that already has a line is not regenerated; section 18 |
 | `month_feature` | hourly at :20 (misfire grace 30 min); plus once, five minutes after start, when the month has no feature | authors the month's feature when none is stored; a stored feature means no call; deferred on a dark wake; `workflows/month.md` |
 | `city_transit` | 20 s after start, then every `city.transit_poll_minutes` (5 min), **only while `[city] enabled`** | fetches the MTA subway and bus alert feeds and stores the latest parsed transit snapshot; `workflows/city.md` |
@@ -404,11 +405,16 @@ When something fails (device off, timeout, one screen's renderer raising): one
 `job device_rotation failed: ...` line per distinct error in the err log (repeats are not
 logged), nothing is sent on that tick, and the next tick tries the next screen.
 
-Night dimming: the job sets the panel to `night_brightness` (1) from `night_from` (22:00)
+Night dimming: the job sets the panel to `night_brightness` (1) from `night_from` (21:15; 22:00 until 2026-12-30)
 until `night_until` (05:30) home time and to `brightness` (50; 100 until
 2026-10-09) the rest of the day
 (`brightness_at` in `app/jobs/rotation.py`, applied before a send when the level changes).
 Equal times mean never dimmed.
+A host about to sleep sets the dimmest level the clock asks for in the next four hours
+(`park_brightness`) before it parks, so a lid closed from 17:15 on leaves the night level on
+the panel: nothing can dim it once the Mac is asleep, and it used to stay at the day level
+all night (Max, 2026-12-30). A lid closed before 17:15 and not opened again still leaves the
+day level. The next tick after a wake sets the level the clock asks for.
 
 `tools.pixoo_check` beside the live job: tolerated, not clean. The tool builds its own
 adapter, which sends `Draw/ResetHttpGifId` and numbers its PicIDs from 1 while the job's
