@@ -14,7 +14,7 @@ Drawn from the view's `city` (app/city/model.py), which is always the requested 
   oval for a subway letter, a pill for a bus route; Max, 2026-11-15: "like true NYC subway
   artistic style", which overrides the earlier ruling that a letter on a lit disc does not
   read at 1x), and its status as a word on the status board: green "OK", amber "WORK" (with a
-  clock mark when it starts later today), red "DELAYS", red "NO SVC". The word carries the
+  clock mark when it starts later today), red "DELAYS", red "NO SERVICE". The word carries the
   status; the colour only repeats it. Seven rows at most; more lines end in "+N MORE".
 - detail pages for up to DETAIL_PAGES lines that are delayed or suspended (planned work gets
   none), most severe first, then what is in effect now before what starts later: that
@@ -328,9 +328,14 @@ SUBWAY_COLORS: dict[str, Color] = {
     "7": MTA_PURPLE,
     "S": MTA_GREY,
 }
-STATUS_WORDS = {"ok": "OK", "planned": "WORK", "delays": "DELAYS", "suspended": "NO SVC"}
+STATUS_WORDS = {"ok": "OK", "planned": "WORK", "delays": "DELAYS", "suspended": "NO SERVICE"}
 STATUS_COLORS = {"ok": GREEN, "planned": AMBER, "delays": RED, "suspended": RED}
 OTHER_STATUS_WORD = "ALERT"
+# "NO SERVICE" (Max, 2027-01-01: "could we expand SVC") is 39 pixels and the board has 38 from
+# the status column to the margin, so its word space is drawn a pixel narrower. There is no
+# room beside it for the starts-later clock, which carries meaning: that row says "NO SVC".
+NO_SERVICE = STATUS_WORDS["suspended"]
+NO_SERVICE_SHORT = "NO SVC"
 
 
 def _finite(value: object) -> bool:
@@ -898,6 +903,16 @@ def draw_board(frame: Frame) -> None:
     fill_rect(frame, BOARD_X, ROWS_TOP - 1, SIZE - 1, SIZE - 1, band(ground))
 
 
+NO_SERVICE_GAP = 3
+
+
+def _draw_no_service(frame: Frame, y: int, color: Color) -> None:
+    """The whole words from the status column to the right margin."""
+    head, tail = NO_SERVICE.split()
+    draw_text(frame, BULLET_STATUS_X, y, head, color, SMALL, exact=True)
+    draw_text(frame, RIGHT + 1 - text_width(tail, SMALL), y, tail, color, SMALL, exact=True)
+
+
 def draw_row(frame: Frame, y: int, line: LineStatus, tight: bool = False) -> None:
     """One line: its bullet with the name inside (`draw_bullet`), then its status as a word
     in the status colour, exactly, with a clock mark when the alert starts later today. The
@@ -908,6 +923,11 @@ def draw_row(frame: Frame, y: int, line: LineStatus, tight: bool = False) -> Non
     status_y = y + 1
     word, color = status_word(line), status_color(line)
     clock = starts_later(line)
+    if word == NO_SERVICE:
+        if not clock and first - NAME_GAP + NO_SERVICE_GAP <= BULLET_STATUS_X:
+            _draw_no_service(frame, status_y, color)
+            return
+        word = NO_SERVICE_SHORT
     width = text_width(word) + (MARK_GAP + len(CLOCK[0]) if clock else 0)
     x = max(first, min(BULLET_STATUS_X, RIGHT + 1 - width))
     if x + width - 1 > RIGHT and clock:

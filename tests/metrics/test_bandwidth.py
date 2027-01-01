@@ -94,14 +94,13 @@ BANDS = [
     (5.5, 33.33),
     (5.75, 41.67),
     (6.0, 50.0),
-    (6.03, 50.0),
-    (6.5, 50.0),
-    (6.75, 58.33),
+    (6.25, 58.33),
+    (6.5, 66.67),
     (7.0, 66.67),
     (7.75, 66.67),
     (8.5, 66.67),
-    (8.75, 58.33),
-    (9.0, 50.0),
+    (9.0, 66.67),
+    (9.25, 58.33),
     (9.5, 50.0),
     (9.75, 41.67),
     (10.0, 33.33),
@@ -113,19 +112,31 @@ BANDS = [
 
 @pytest.mark.parametrize(("hours", "expected"), BANDS)
 def test_sleep_is_scored_on_maxs_bands_with_an_ordinary_heart_rate(hours, expected):
-    """Green from 7 to 8.5 h, the middle from 6 to 6.5 and 9 to 9.5, the cue line at 5.5
-    and at 10: too much sleep costs what too little does."""
+    """Green from 6.5 to 9 h, his target range (Max, 2027-01-01), the middle at 6 and at
+    9.5, the cue line at 5.5 and at 10: too much sleep costs what too little does."""
     assert score(hours, 55.0)["bandwidth"] == expected
     assert score(hours, 55.0)["bandwidth_low"] is (expected <= 33.33)
 
 
 def test_the_bands_are_one_unbroken_line():
-    """No jump anywhere: 0.01 h moves the sleep term by at most 0.04 (the steepest side
-    falls 2 in half an hour), a third of a point."""
+    """No jump anywhere: 0.01 h moves the sleep term by at most 0.04 (each side moves 4 in
+    an hour), a third of a point."""
     values = [sleep_band_z(k / 100) for k in range(1, 1601)]
-    assert max(abs(b - a) for a, b in pairwise(values)) <= 0.04 + 1e-9
+    assert max(abs(b - a) for a, b in pairwise(values)) <= 4 / 100 + 1e-9
     assert (min(values), max(values)) == (-3.0, 2.0)
-    assert sleep_band_z(7.75) == sleep_band_z(7.0) == sleep_band_z(8.5) == 2.0
+    assert sleep_band_z(7.75) == sleep_band_z(6.5) == sleep_band_z(9.0) == 2.0
+
+
+def test_no_two_nights_outside_the_green_band_score_alike_on_one_side():
+    """Max, 2026-12-24: 6 h 01 and 6 h 29 were one score, and so were 9 h 01 and 9 h 29.
+    Between the ends at 4.5 and 11 the only flat stretch is the green band."""
+    rising = [sleep_band_z(k / 100) for k in range(450, 651)]
+    falling = [sleep_band_z(k / 100) for k in range(900, 1101)]
+    assert all(b > a for a, b in pairwise(rising))
+    assert all(b < a for a, b in pairwise(falling))
+    assert sleep_band_z(6.0) == sleep_band_z(9.5) == 0.0
+    assert sleep_band_z(6 + 29 / 60) - sleep_band_z(6 + 1 / 60) == pytest.approx(56 / 30)
+    assert sleep_band_z(9 + 1 / 60) - sleep_band_z(9 + 29 / 60) == pytest.approx(56 / 30)
 
 
 def test_the_cue_is_decided_on_the_z_sum_not_on_the_rounded_score():
@@ -227,7 +238,7 @@ def test_yesterdays_cue_is_carried_only_while_today_awaits_its_night():
     nothing = bandwidth_json(DAY, hours, nights, awaiting_night=True)
     assert (nothing["bandwidth_lamp"], nothing["bandwidth_trace"]["carried_from"]) == (None, None)
     hours[yesterday], nights[yesterday] = 5.0, NightSignal(57.0, 40, False)
-    hours[DAY], nights[DAY] = 6.25, NightSignal(55.0, 40, False)
+    hours[DAY], nights[DAY] = 6.0, NightSignal(55.0, 40, False)
     arrived = bandwidth_json(DAY, hours, nights, awaiting_night=True)
     assert (arrived["bandwidth"], arrived["bandwidth_low"]) == (50.0, False)
     assert arrived["bandwidth_lamp"] == 50.0

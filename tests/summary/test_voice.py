@@ -1,6 +1,6 @@
-"""The 2026-10-04 voice (Max): the thought leads, a number is optional, the line may run to
-220 characters, and a direct quotation is welcome when it is a quote-bank entry under its
-own author's name. Nothing else goes under a person's name."""
+"""The voice (Max, 2026-10-04 and 2027-01-01): one thought and one figure, at most 110
+characters with no semicolon or dash, and a direct quotation is welcome when it is a
+quote-bank entry under its own author's name. Nothing else goes under a person's name."""
 
 from __future__ import annotations
 
@@ -58,14 +58,27 @@ def test_bank_is_large_unique_ascii_sourced_and_by_deceased_authors_only():
         assert q.author in DECEASED, q.author
         assert q.work.strip() and q.lenses and set(q.lenses) <= set(LENSES), q
         assert shown.isascii(), shown
-        assert len(shown) <= DEVICE_MAX, (len(shown), shown)
         assert '"' not in q.text and q.text == q.text.strip()
     for lens in LENSES:
         assert len({q.author for q in quotes.for_lens(lens)}) >= 6, lens
+        assert len(gate.offered(lens)) >= 6, lens
+        assert len({q.author for q in gate.offered(lens)}) >= 4, lens
 
 
-@pytest.mark.parametrize("quote", quotes.QUOTES, ids=[q.work for q in quotes.QUOTES])
-def test_every_bank_entry_passes_the_gate_as_displayed(db, settings, quote):
+OFFERED = list(dict.fromkeys(q for lens in LENSES for q in gate.offered(lens)))
+
+
+def test_only_short_entries_without_a_semicolon_or_dash_are_offered():
+    """A quotation is never edited, so one that breaks the line's rules is not offered."""
+    assert len(OFFERED) >= 40
+    for quote in quotes.QUOTES:
+        shown = quotes.display(quote)
+        clean = ";" not in shown and " - " not in quote.text
+        assert (quote in OFFERED) is (clean and len(shown) <= DEVICE_MAX), shown
+
+
+@pytest.mark.parametrize("quote", OFFERED, ids=[q.work for q in OFFERED])
+def test_every_offered_entry_passes_the_gate_as_displayed(db, settings, quote):
     shown = quotes.display(quote)
     for case in golden_cases():
         payload = payload_for(db, settings, case)
@@ -106,13 +119,11 @@ def test_a_bank_quote_with_its_author_passes_in_the_shapes_the_prompt_allows(db,
         SENECA + ". Yesterday asked nothing of you.",
         'Seneca: "We suffer more often in imagination than in reality."',
         "Yesterday's 7.4 h of sleep was the work. " + SENECA,
-        "“We suffer more often in imagination than in reality.” — Seneca",
+        "“We suffer more often in imagination than in reality.” - Seneca",
         '"we suffer  more often in imagination than in reality" - SENECA',
-        '"We suffer more often in imagination, than in reality!" -- Seneca'.replace("!", ""),
-        '"Lay hold of to-day’s task, and you will not need to depend so much upon '
-        'to-morrow’s. While we are postponing, life speeds by." – Seneca',
-        '"All that we are is the result of what we have thought: it is founded on our '
-        'thoughts, it is made up of our thoughts." - The Dhammapada',
+        '"We suffer more often in imagination, than in reality" - Seneca',
+        '"As a solid rock is not shaken by the wind, wise people falter not amidst blame '
+        'and praise." - The Dhammapada',
         '"It rests by changing." - Heraclitus',
     ):
         verdict = check_device_line(line, payload, EMPTY, TH)
@@ -179,9 +190,9 @@ def test_a_living_or_non_bank_person_is_rejected(db, settings, line):
 @pytest.mark.parametrize(
     "line",
     [
-        "The Stoics kept a short list of what is yours; the effort was on it.",
+        "The Stoics kept a short list of what is yours. The effort was on it.",
         "An old Buddhist idea: the effort is yours, the result is not.",
-        "Taoists speak of not forcing; yesterday you did not force.",
+        "Taoists speak of not forcing. Yesterday you did not force.",
         "Stoic practice is mostly subtraction.",
         "The Aristotelian mean is a moving target, and you moved with it.",
     ],
@@ -233,28 +244,79 @@ def test_numbers_inside_a_bank_quote_are_not_grounded_and_numbers_outside_are(db
 # 4. Length.
 
 
-def test_220_characters_pass_and_221_fail(db, settings):
+def test_110_characters_pass_and_111_fail(db, settings):
     payload = payload_for(db, settings, golden_cases()[1])
-    base = "Nothing was owed to yesterday, and nothing is owed for it; "
-    line = (base + "the quiet day carries the loud one, " * 5)[:219].rstrip(", ") + "."
-    line = line.ljust(220, "a") if len(line) < 220 else line
-    assert len(line) == 220
+    base = "Nothing was owed to yesterday, and nothing is owed for it, "
+    line = (base + "the quiet day carries the loud one, " * 5)[:109].rstrip(", ") + "."
+    line = line.ljust(110, "a") if len(line) < 110 else line
+    assert len(line) == 110
     assert check_device_line(line, payload, EMPTY, TH).ok
     longer = line + "a"
-    assert check_device_line(longer, payload, EMPTY, TH).reason == "length: 221 chars, limit 220"
-    assert DEVICE_MAX == prompt.DEVICE_LINE_MAX_CHARS == SUMMARY_MAX_CHARS == 220
-    assert fb.THOUGHT_MAX == 220 - fb.FACT_MAX - 1
+    assert check_device_line(longer, payload, EMPTY, TH).reason == "length: 111 chars, limit 110"
+    assert DEVICE_MAX == prompt.DEVICE_LINE_MAX_CHARS == 110
+    assert SUMMARY_MAX_CHARS == 220, "the lines stored before 2027 still show whole"
+    assert fb.THOUGHT_MAX == 110 - fb.FACT_MAX - 1
 
 
-def test_prompt_states_the_cap_and_that_shorter_is_welcome():
+def test_prompt_states_the_cap_the_pairing_and_the_punctuation():
     text = prompt.STABLE_SYSTEM_PROMPT
-    assert "at most 220 characters" in text and "110" not in text
-    assert "Shorter is welcome" in text and "half a minute" in text
-    assert "The thought leads" in text and "never a recap of the stats" in text
+    assert "at most 110 characters" in text and "220" not in text
+    assert "Aim for 60 to 90" in text and "No semicolons and no dashes" in text
+    assert "One thought, one figure" in text and "never a recap of the stats" in text
     assert "Quote only from the quote bank" in text and "Never quote from memory" in text
     assert "living or dead" in text
     for _, line in prompt.CONTRASTIVE_LINES:
-        assert len(line) <= DEVICE_MAX
+        assert len(line) <= DEVICE_MAX and gate.check_punctuation(line) == [], line
+
+
+def test_a_semicolon_or_dash_is_rejected_on_both_lines_and_a_hyphenated_word_is_not(db, settings):
+    payload = payload_for(db, settings, golden_cases()[1])
+    for mark in (
+        "; ",
+        "\uff1b ",
+        " \u2014 ",
+        "\u2014",
+        " \u2013 ",
+        " - ",
+        " -- ",
+        "--",
+        " \u2010 ",
+        " \u2011 ",
+        " \uff0d ",
+        " \ufe63 ",
+        " \ufe31 ",
+        "- ",
+    ):
+        line = f"The effort is yours{mark}the result is not."
+        assert check_device_line(line, payload, EMPTY, TH).reason.startswith("punctuation: "), mark
+        assert gate.check_web_line(line, payload, EMPTY).reason.startswith("punctuation: "), mark
+    assert check_device_line("A well-kept day is a small thing.", payload, EMPTY, TH).ok
+    assert check_device_line(SENECA, payload, EMPTY, TH).ok
+    assert gate.check_punctuation("A well\u2011kept day, load balance -1.1.") == []
+    for line in (
+        "- The effort is yours, the result is not.",
+        'Heraclitus: "It rests by changing." - Yesterday held 7.4 h of sleep.',
+        "\u201cIt rests by changing.\u201d \u2014 Heraclitus",
+    ):
+        assert gate.check_punctuation(line), line
+    bank = [t for lens in fb.THOUGHTS.values() for ts in lens.values() for t in ts]
+    for thought in (*bank, fb.ULTIMATE_LINE):
+        assert gate.check_punctuation(thought) == [], thought
+
+
+def test_the_prompt_names_no_sleep_bound_the_payload_lacks():
+    """The upper end is not in the payload (nine hours slept would then pass as grounded),
+    so the prompt points at `day.sleep_win` instead of naming it."""
+    text = prompt.STABLE_SYSTEM_PROMPT
+    assert "`day.sleep_win`" in text
+    assert "9 hours" not in text and "nine hours" not in text and "9 h " not in text
+
+
+def test_the_punctuation_of_a_book_title_is_its_own(db, settings):
+    case = golden_cases()[8]
+    title = "Dune - Part One; Arrakis"
+    payload = payload_for(db, settings, dict(case, book=dict(case["book"], title=title)))
+    assert check_device_line(f"Finished *{title}*, 1 of 6.", payload, EMPTY, TH).ok
 
 
 # 5. Repetition: the same quote or the same author inside the last 14 lines.
@@ -305,7 +367,7 @@ def test_user_message_is_fixed_headers_the_payload_bank_entries_and_recent_lines
     message = prompt.user_message(
         payload, recent_lines, ["seneca"], "grounding: 124 not in payload"
     )
-    offered = {f"- {quotes.display(q)}" for q in quotes.for_lens(payload.lens)}
+    offered = {f"- {quotes.display(q)}" for q in gate.offered(payload.lens)}
     allowed = (
         set(payload.text().splitlines())
         | offered
@@ -326,7 +388,7 @@ def test_user_message_is_fixed_headers_the_payload_bank_entries_and_recent_lines
     assert [line for line in lines if line not in allowed] == []
     shown = [line for line in lines if line in offered]
     assert shown and not [line for line in shown if line.endswith("- Seneca")]
-    assert len(shown) == len([q for q in quotes.for_lens(payload.lens) if q.author != "Seneca"])
+    assert len(shown) == len([q for q in gate.offered(payload.lens) if q.author != "Seneca"])
     for key, value in json.loads(payload.text()).items():
         assert not isinstance(value, list), key
     assert "samples" not in message and "start_utc" not in message
@@ -376,11 +438,11 @@ def test_an_invented_quote_is_rejected_retried_with_the_reason_then_falls_back(d
 def kind_of(line: str, payload: Payload) -> str:
     if gate.quotations_in(line):
         return "quote"
-    return "fact" if fb.fact_clause(payload) in line else "thought"
+    return "pair" if fb.fact_clause(payload) in line else "thought"
 
 
 @pytest.mark.parametrize("index", [0, 1, 3, 7], ids=["train", "rest", "broken", "travel"])
-def test_ordinary_days_are_thought_led_and_the_three_kinds_take_turns(db, settings, index):
+def test_ordinary_days_pair_a_thought_with_the_fact_and_every_third_day_quotes(db, settings, index):
     base = payload_for(db, settings, golden_cases()[index])
     first = date(2026, 10, 5)
     kinds = []
@@ -390,8 +452,9 @@ def test_ordinary_days_are_thought_led_and_the_three_kinds_take_turns(db, settin
         fact = fb.fact_clause(payload)
         assert not line.startswith(fact), line
         kinds.append(kind_of(line, payload))
-    assert {kinds.count(k) for k in ("quote", "thought", "fact")} == {7}
-    assert "".join(k[0] for k in kinds[:6]) in ("fqtfqt", "qtfqtf", "tfqtfq")
+        assert fact in line or gate.quotations_in(line), line
+    assert (kinds.count("quote"), kinds.count("pair")) == (7, 14)
+    assert "".join(k[0] for k in kinds[:6]) in ("qppqpp", "pqppqp", "ppqppq")
 
 
 @pytest.mark.parametrize("index", [2, 5], ids=["no-hr", "health-delayed"])
@@ -465,15 +528,15 @@ REST_CLAIMS = [
 ]
 REST_IDEAS = [
     "Rest is where the training lands.",
-    "Rest is not the gap between efforts; it is where they land.",
+    "Rest is not the gap between efforts. It is where they land.",
     "Recovery is work too, and it counts.",
     "Rest does its work unobserved.",
     "The rest of the week is not yours to hold yet.",
-    "No workout on record yesterday; the thought stands without one.",
+    "No workout on record yesterday. The thought stands without one.",
     "No workout recorded, which says something about the record and nothing about you.",
     "Whatever yesterday was, nothing is owed for it.",
     "Sleep is where rest does its work, and yesterday held 7.4 h of it.",
-    "The Stoics would not grade a Saturday; neither does the week.",
+    "The Stoics would not grade a Saturday. Neither does the week.",
 ]
 
 

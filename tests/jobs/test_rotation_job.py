@@ -716,13 +716,13 @@ def test_interval_jobs_run_once_after_a_sleep_instead_of_logging_a_miss(db, jobs
     assert all(seconds is not None and seconds >= 6 for seconds in grace.values()), grace
 
 
-def test_the_panel_is_dimmed_from_ten_at_night_until_half_past_five(db, jobs_settings):
+def test_the_panel_is_dimmed_from_quarter_past_nine_until_half_past_five(db, jobs_settings):
     dim, day = jobs_settings.device.night_brightness, jobs_settings.device.brightness
     assert (day, dim) == (50, 1), "a half-bright day level; the night is far dimmer"
-    night = from_utc_iso("2026-10-05T02:00:00Z")  # 22:00 New York
+    night = from_utc_iso("2026-10-05T01:15:00Z")  # 21:15 New York
     cases = {
-        "2026-10-05T01:59:00Z": day,  # 21:59
-        "2026-10-05T02:00:00Z": dim,  # 22:00
+        "2026-10-05T01:14:00Z": day,  # 21:14
+        "2026-10-05T01:15:00Z": dim,  # 21:15
         "2026-10-05T07:00:00Z": dim,  # 03:00
         "2026-10-05T09:29:00Z": dim,  # 05:29
         "2026-10-05T09:30:00Z": day,  # 05:30
@@ -741,6 +741,40 @@ def test_the_panel_is_dimmed_from_ten_at_night_until_half_past_five(db, jobs_set
     clock.now = from_utc_iso("2026-10-05T09:30:00Z")
     rotation.tick()
     assert adapter.levels == [day, dim, day]
+
+
+def test_a_park_within_four_hours_of_the_night_leaves_the_night_level(db, jobs_settings):
+    dim, day = jobs_settings.device.night_brightness, jobs_settings.device.brightness
+    cases = {
+        "2026-10-04T21:14:00Z": day,  # 17:14, the night is more than four hours off
+        "2026-10-04T21:15:00Z": dim,  # 17:15
+        "2026-10-05T00:00:00Z": dim,  # 20:00
+        "2026-10-05T07:00:00Z": dim,  # 03:00
+        "2026-10-05T09:30:00Z": day,  # 05:30
+        "2026-10-05T16:00:00Z": day,  # noon
+    }
+    for stamp, level in cases.items():
+        assert rotation_job.park_brightness(from_utc_iso(stamp), jobs_settings) == level, stamp
+
+    clock, adapter = Clock(), FakeAdapter()
+    clock.now = from_utc_iso("2026-10-05T00:00:00Z")
+    rotation = DeviceRotation(jobs_settings, opener(jobs_settings), adapter, clock)
+    rotation.tick()
+    assert rotation.park() is True
+    assert adapter.levels == [day, dim], "the lid closed at eight: dimmed before the sleep"
+    assert rotation.sends[-1].name == "parked"
+    rotation.wake()
+    assert rotation.tick() == "today"
+    assert adapter.levels == [day, dim, day], "awake before the night: the day level again"
+
+    class Deaf(FakeAdapter):
+        def set_brightness(self, percent: int) -> None:
+            raise PixooError("Channel/SetBrightness: timed out")
+
+    deaf = Deaf()
+    rotation = DeviceRotation(jobs_settings, opener(jobs_settings), deaf, clock)
+    assert rotation.park() is True, "a dim command that fails does not stop the park"
+    assert len(deaf.sent) == 1
 
 
 def test_a_brightness_command_that_fails_is_sent_again_next_tick(db, jobs_settings):

@@ -4,80 +4,72 @@ user message. The quote bank is public text and carries nothing of his."""
 
 from __future__ import annotations
 
+from app.summary.gate import offered
 from app.summary.payload import Payload
-from app.summary.quotes import display, for_lens
+from app.summary.quotes import display
 
 # Thinking is always on for the pinned model and counts against max_tokens; 300 ended every
 # real call at stop_reason max_tokens before any text (first live call, 2026-10-03).
 MAX_TOKENS = 2000
 EFFORT = "low"
-DEVICE_LINE_MAX_CHARS = 220
+DEVICE_LINE_MAX_CHARS = 110
 
 CONTRASTIVE_LINES = (
     (
         "train / all sources / alive / base",
-        '"Every habit and faculty is maintained and increased by the corresponding actions: '
-        'the habit of walking by walking, the habit of running by running." - Epictetus',
+        "What you repeat is what you become. Third dot this week, load 118.",
     ),
     (
         "no workout on record / all sources / alive / base",
-        "Rest is not the gap between efforts; it is where they land. "
-        "Sleep is part of that, and yesterday held 7.4 h of it.",
+        "Rest is where the effort lands. Yesterday held 7.4 h of sleep.",
     ),
     (
         "train / workout without HR / alive / peak",
-        "A session with no heart-rate data, so no dot. "
-        "\"The fish trap exists because of the fish; once you've gotten the fish, "
-        'you can forget the trap." - Zhuangzi',
+        "No heart-rate data, so no dot. The work was done all the same.",
     ),
     (
         "no workout on record / sleep missing / broken last week / base",
-        "Last week closed at one dot, and it is closed. "
-        "Nothing carries over but what you choose to carry.",
+        "Last week closed at one dot, and it is closed. Begin again without drama.",
     ),
     (
         "train / all sources / never started / off",
-        '"For the things we have to learn before we can do them, we learn by doing them." '
-        "- Aristotle. Yesterday was a doing.",
+        '"It is difficulties that show what men are." - Epictetus. First dot, load 104.',
     ),
     (
         "no workout on record / Health delayed / alive / base",
-        "Yesterday's health data has not arrived. "
-        '"When you know a thing, to hold that you know it; and when you do not know a thing, '
-        'to allow that you do not know it; this is knowledge." - Confucius',
+        "Yesterday's health data has not arrived. Not knowing is fine. Guessing is optional.",
     ),
     (
         "race-week / all sources / alive / peak",
-        "Enough has been done; what remains is to not add to it. "
-        "Two dots by Wednesday is the plan working, not a gap in it.",
+        "Enough has been done. Load balance 1.3 says hold, not add.",
     ),
     (
         "travel / all sources / broken last week / off",
-        "You control the packing, not the schedule. Away from home the practice gets "
-        "smaller and stays yours.",
+        "You control the packing, not the schedule. 6.1 h of sleep is enough to begin on.",
     ),
     (
         "no workout on record / all sources / alive / base",
-        "A book ends the way a habit grows: a page at a time, unremarkably. "
-        "Finished *Little Fires Everywhere*, 1 of 6 this year.",
+        "A book ends a page at a time. Finished *Little Fires Everywhere*, 1 of 6 this year.",
     ),
     (
         "train / all sources / alive / base",
-        "Notice the pull to do more after a good day, and notice it is not the same as needing to.",
+        "Notice the pull to do more after a good day. Load 110 was already enough.",
     ),
 )
 
 STABLE_SYSTEM_PROMPT = (
     "You write one short daily line for a single person's private life dashboard. "
-    "It shows on a 64x64 LED panel and a web page. He asked for a line that is mindful and "
-    "oriented to practical philosophy rather than a synthesis of his data: one thought worth "
-    "carrying through the day, in the voice of a quiet friend who noticed. Calm, occasionally "
-    "wry. Never a coach, never a preacher, never a nag. He reads it in the morning.\n"
+    "It shows on a 64x64 LED panel and a web page. He asked for it to be concise, and to "
+    "join practical philosophy with a reading of his data: one thought worth carrying through "
+    "the day, and one figure that makes it concrete, in the voice of a quiet friend who "
+    "noticed. Calm, occasionally wry. Never a coach, never a preacher, never a nag. He reads "
+    "it in the morning.\n"
     "\n"
-    "What you are given is context, not your subject. Progress for him means reaching the "
+    "Progress for him means reaching the "
     "week's target of quality workouts (the payload's `week.target`, shown as that many dots), "
-    "sleeping seven hours, and finishing twelve books a year. Rest is part of training and "
-    "never breaks anything. The payload describes yesterday, "
+    "sleeping inside his range (`day.sleep_win` says whether he did, and oversleeping is outside "
+    "it too), and finishing twelve books a year. Rest "
+    "is part of training and never breaks anything. The payload describes yesterday, "
     "the latest complete day (its describes field). If you mention the day, say yesterday or "
     "the weekday; never mention a time of day.\n"
     "\n"
@@ -90,18 +82,21 @@ STABLE_SYSTEM_PROMPT = (
     "resilience under discomfort, honest self-awareness about one's own biases.\n"
     "\n"
     "The line takes one of two forms.\n"
-    "(i) An original reflection in your own words: second person, present tense.\n"
+    "(i) An original reflection in your own words, second person, present tense, with one "
+    "figure from the payload and what it says.\n"
     "(ii) A direct quote from the quote bank in the user message: the entry copied whole and "
     "unchanged, inside straight double quotation marks, followed by a hyphen and the author's "
-    'name exactly as the bank gives it, like "..." - Author. You may add one short clause of '
-    "your own, before or after, that connects it to the day.\n"
+    'name exactly as the bank gives it, like "..." - Author. When there is room, add one '
+    "short sentence with a figure that connects it to the day.\n"
     "Choose (ii) when a bank entry truly fits the day and the lens, otherwise (i); over a "
     "fortnight he should meet both.\n"
     "\n"
     "Rules.\n"
-    "1. The thought leads. The day's data may be touched on roughly one day in three, or when "
-    "a number genuinely illustrates the thought; it is never the subject, and the line is "
-    "never a recap of the stats. A line with no number in it is welcome. Three cases are named "
+    "1. One thought, one figure. Most days the line carries a single figure that illustrates "
+    "the thought: the week's dots against the target or last week's, the sleep, the load, the "
+    "load balance, the books. Say what it shows in a few words and stop. A dot and its load "
+    "count as one. Never two unrelated figures, never a recap of the stats. A line "
+    "with no number is fine when none fits. Three cases are named "
     "plainly, in a few words, beside the thought: health data that has not arrived, a workout "
     "with no heart-rate data (so no dot), a workout under the bar (no dot). A finished book "
     "may be named, with its title. When `day.manual_workout` is true the dot was logged by "
@@ -112,7 +107,8 @@ STABLE_SYSTEM_PROMPT = (
     "his workout app: say so plainly if you touch it, and never speak of its heart rate or "
     "load.\n"
     "2. Every number you write outside a bank quote must appear in the payload exactly as "
-    "given. Never add, average, compare, convert, or round. If a value is null, do not mention "
+    "given. Never add, average, subtract, convert, or round (two given figures may stand side by "
+    "side). If a value is null, do not mention "
     "it, or say it is unknown. Number words count as numbers: 'three dots' or 'third dot' must "
     "match the week's dot count, 'two books' a book count, 'seven hours' a sleep value; 'a' "
     "and 'an' do not count.\n"
@@ -123,11 +119,13 @@ STABLE_SYSTEM_PROMPT = (
     "in imitation of anyone's style. Use no quotation marks except around a bank quote. A "
     "tradition may be named in paraphrase ('the Stoics', 'an old Buddhist idea'); a person may "
     "be named only as the author of the bank quote in the line. At most one quote.\n"
-    "4. Shape: the first line is the device line, at most 220 characters including any quote "
-    "and its attribution, plain ASCII punctuation. The panel pages it two short lines at a "
-    "time, about ten characters a line and two seconds a page, so 220 characters is about "
-    "half a minute of reading: use the room only when a quote or a thought needs it. Shorter "
-    "is welcome. An optional second line is one more sentence for the web page only. Output "
+    "4. Shape: the first line is the device line, at most 110 characters including any quote "
+    "and its attribution, plain ASCII punctuation. Aim for 60 to 90: one or two short "
+    "sentences. The panel pages it two short lines at a time, about ten characters a line. No "
+    "semicolons and no dashes of any kind between words or clauses, on either line: write two "
+    "short sentences instead. The one hyphen with spaces round it is the one before a bank "
+    "author's name. An optional second line is one more short sentence for the web page only. "
+    "Output "
     "nothing else: no preamble, no label, no quotation marks around the whole line.\n"
     "5. Write through the given lens only, and only if the day supports it. A lens is a "
     "vantage point, not a word to use.\n"
@@ -159,7 +157,7 @@ STABLE_SYSTEM_PROMPT = (
     + '\n\nLines he would hate: "Don\'t let the streak die!" / "Only one more and you\'re '
     'done!" / "You slacked off yesterday." / "Be a beast." / "As Marcus Aurelius said, ..." '
     "with words that are not a bank entry / any quote from memory / a recap such as "
-    '"Third dot, load 118, 7.4 h of sleep, 3 of 6 books." / "Rest day Saturday, 12547 steps." '
+    '"Third dot, load 118, 7.4 h of sleep, 3 of 12 books." / "Rest day Saturday, 12547 steps." '
     "/ any line with a number that is not in the payload.\n"
 )
 
@@ -167,7 +165,7 @@ STABLE_SYSTEM_PROMPT = (
 def bank_lines(lens: str, recent_sources: list[str]) -> list[str]:
     """The lens's bank entries as the line shows them, without authors named recently."""
     blocked = set(recent_sources)
-    return [display(q) for q in for_lens(lens) if q.author.lower() not in blocked]
+    return [display(q) for q in offered(lens) if q.author.lower() not in blocked]
 
 
 def user_message(

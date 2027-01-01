@@ -191,13 +191,33 @@ MUTANTS = (
         ),
     ),
     Mutant(
-        "device cap back to 110",
+        "device cap back to 220",
         "app/summary/gate.py",
-        "DEVICE_MAX = 220",
         "DEVICE_MAX = 110",
+        "DEVICE_MAX = 220",
         (
-            "test_220_characters_pass_and_221_fail",
-            "test_every_bank_entry_passes_the_gate_as_displayed[Meditations 12.4]",
+            "test_110_characters_pass_and_111_fail",
+            "test_every_candidate_fits_every_cell_lens_and_the_longest_title",
+        ),
+    ),
+    Mutant(
+        "a semicolon passes",
+        "app/summary/gate.py",
+        'if ";" in text:',
+        "if False:",
+        (
+            "test_a_semicolon_or_dash_is_rejected_on_both_lines_and_a_hyphenated_word_is_not",
+            "test_hated_lines_fail_with_the_named_reason[The effort is yours; the result is not.]",
+        ),
+    ),
+    Mutant(
+        "a dash passes",
+        "app/summary/gate.py",
+        'if DASHES.search(ATTRIBUTION_HYPHEN.sub(r"\\1 ", text)):',
+        "if False:",
+        (
+            "test_a_semicolon_or_dash_is_rejected_on_both_lines_and_a_hyphenated_word_is_not",
+            "test_hated_lines_fail_with_the_named_reason[The effort is yours - the result is not.]",
         ),
     ),
     Mutant(
@@ -206,7 +226,7 @@ MUTANTS = (
         "    if len(line) > DEVICE_MAX:",
         "    if False:",
         (
-            "test_220_characters_pass_and_221_fail",
+            "test_110_characters_pass_and_111_fail",
             "test_hated_lines_fail_with_the_named_reason[Steady is the whole point",
         ),
     ),
@@ -217,7 +237,7 @@ MUTANTS = (
         "    text = without_title(line, payload)",
         (
             "test_numbers_inside_a_bank_quote_are_not_grounded_and_numbers_outside_are",
-            "test_every_bank_entry_passes_the_gate_as_displayed[Tao Te Ching 64]",
+            "test_every_offered_entry_passes_the_gate_as_displayed[Tao Te Ching 64]",
         ),
     ),
     Mutant(
@@ -251,7 +271,7 @@ MUTANTS = (
         '    with_fact = [f"{thought} {fact}" for thought in thoughts]',
         '    with_fact = [f"{fact} {thought}" for thought in thoughts]',
         (
-            "test_ordinary_days_are_thought_led_and_the_three_kinds_take_turns",
+            "test_ordinary_days_pair_a_thought_with_the_fact_and_every_third_day_quotes",
             "test_morning_run_describes_yesterdays_dot_in_the_fallback",
         ),
     ),

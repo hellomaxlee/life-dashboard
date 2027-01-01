@@ -24,6 +24,12 @@ bounds it to once per day; a rewrite the gate rejects keeps the old line and is 
 The superseded line is shown to the model as a recent line and sits in the similarity
 window for the rewrite, so the new line is not a near copy of it.
 
+## Shape
+
+At most 110 characters (`gate.DEVICE_MAX`), one thought and one figure, no semicolons and no
+dashes standing in for them on either line (`gate.check_punctuation`). Bank entries that break
+the rule or the length are never offered (`gate.offered`).
+
 ## Quotes
 
 A gated line that quotes the bank verbatim-by-words (case, spacing and punctuation aside)

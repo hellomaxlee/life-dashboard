@@ -33,7 +33,7 @@ def test_the_job_is_registered_only_with_both_the_origin_and_the_token(jobs_sett
     now = datetime(2026, 12, 23, 15, tzinfo=UTC)
     built = build(configured(jobs_settings), now)
     by_id = {job.id: job for job in built.get_jobs()}
-    assert set(by_id) == jobs.CORE_JOBS | {jobs.DAYBREAK_JOB}
+    assert set(by_id) == jobs.CORE_JOBS | {jobs.DAYBREAK_JOB, jobs.REFRESH_JOB}
     job = by_id[jobs.DAYBREAK_JOB]
     assert job.trigger.interval == timedelta(minutes=jobs_settings.daybreak.poll_minutes)
     assert job.next_run_time == now + jobs.DAYBREAK_FIRST_DELAY
@@ -82,3 +82,26 @@ def test_daybreak_being_down_is_counted_quietly_and_changes_nothing(
     assert (stats.runs, stats.failures) == (3, 2)
     assert "Traceback" not in caplog.text
     assert db.execute("SELECT COUNT(*) FROM daybreak_sessions").fetchone()[0] == 1
+
+
+def test_the_daily_refresh_recomputes_whatever_the_pull_did(db, jobs_settings, monkeypatch):
+    settings = configured(jobs_settings)
+    built = build(settings)
+    job = built.get_job(jobs.REFRESH_JOB)
+    assert str(job.trigger) == "cron[hour='7', minute='30']"
+    assert str(job.trigger.timezone) == "America/New_York"
+    assert job.misfire_grace_time == jobs.REFRESH_MISFIRE_GRACE_S
+    built.start(paused=True)
+    try:
+        later = built.get_job(RECOMPUTE_JOB).next_run_time
+        payload = body([entry("2026-12-22")], "2026-01-01", "2030-01-01")
+        for content in (payload, payload, httpx.ConnectError("no route to host")):
+            built.get_job(RECOMPUTE_JOB).modify(next_run_time=later)
+            fake_fetch(monkeypatch, content)
+            job.func()
+            assert built.get_job(RECOMPUTE_JOB).next_run_time < later, repr(content)
+        assert db.execute("SELECT COUNT(*) FROM daybreak_sessions").fetchone()[0] == 1
+        stats = built.job_stats[jobs.REFRESH_JOB]
+        assert (stats.runs, stats.failures) == (3, 1)
+    finally:
+        built.shutdown(wait=False)

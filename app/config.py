@@ -63,6 +63,7 @@ class PullConfig:
 class DaybreakConfig:
     poll_minutes: int = 15
     window_days: int = 35
+    refresh_time: str = "07:30"
 
 
 @dataclass(frozen=True)
@@ -122,7 +123,7 @@ class DeviceConfig:
     screen_seconds: int = 6
     brightness: int = 100
     night_brightness: int = 10
-    night_from: str = "22:00"
+    night_from: str = "21:15"
     night_until: str = "05:30"
     fetch_clips: bool = False
     hidden_until: tuple[tuple[str, date], ...] = ()
@@ -541,7 +542,7 @@ def load_settings(config_path: Path | None = None) -> Settings:
                 "device.night_brightness", raw.get("device", {}).get("night_brightness", 10)
             ),
             night_from=_clock(
-                "device.night_from", raw.get("device", {}).get("night_from", "22:00")
+                "device.night_from", raw.get("device", {}).get("night_from", "21:15")
             ),
             night_until=_clock(
                 "device.night_until", raw.get("device", {}).get("night_until", "05:30")
@@ -562,5 +563,8 @@ def load_settings(config_path: Path | None = None) -> Settings:
                 "daybreak.poll_minutes", raw.get("daybreak", {}).get("poll_minutes", 15), 1
             ),
             window_days=_daybreak_window(raw.get("daybreak", {}).get("window_days", 35)),
+            refresh_time=_clock(
+                "daybreak.refresh_time", raw.get("daybreak", {}).get("refresh_time", "07:30")
+            ),
         ),
     )

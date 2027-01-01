@@ -64,6 +64,7 @@ from app.render.screens import (
     draw_disc,
     draw_ring,
     fill_rect,
+    planets_in_row,
     sleep_met,
 )
 from app.render.theme import theme_for
@@ -110,8 +111,8 @@ def draw_twinkle(frame: Frame, x: int, y: int, size: int, color: Color) -> None:
 
 
 def nth_dot_color(dot: int | None) -> Color:
-    """The colour of the week's Nth dot (1-based), as the Week screen draws it: coral, gold,
-    teal. None or 0 (count unknown) is gold."""
+    """The colour of the week's Nth dot (1-based), as the Week screen draws it, from
+    `palette.DOTS`. None or 0 (count unknown) is gold."""
     if dot is None or dot < 1:
         return GOLD
     return dot_color(dot - 1)
@@ -416,7 +417,7 @@ def party_clip(
     `confetti` is the particle colour set, the stock one or the month theme's.
     """
     rng = random.Random(seed)
-    centres, radius = dot_layout(target)
+    centres, radius = dot_layout(planets_in_row(count, target))
     burst_at = _DROP_FRAMES + _FLASH_FRAMES
     particles = []
     for index, cx in enumerate(centres):

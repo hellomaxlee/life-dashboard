@@ -228,12 +228,12 @@ def test_out_of_range_values_become_no_data(settings):
 
 def test_sleep_bar_fill_is_floored(settings):
     view, _ = load(WEEK_41, settings)
-    at_goal = render_today(replace(view, sleep_hours=7.0)).poster
-    short = render_today(replace(view, sleep_hours=6.95)).poster
-    assert at_goal.getpixel((43, 27)) == (60, 220, 90)
-    assert short.getpixel((43, 27)) == theme_for(view).track
-    assert short.getpixel((42, 27)) == (80, 170, 255)
-    assert at_goal.getpixel((44, 27)) == short.getpixel((44, 27)) == (255, 255, 255)
+    at_goal = render_today(replace(view, sleep_hours=6.5)).poster
+    short = render_today(replace(view, sleep_hours=6.45)).poster
+    assert at_goal.getpixel((40, 27)) == (60, 220, 90)
+    assert short.getpixel((40, 27)) == theme_for(view).track
+    assert short.getpixel((39, 27)) == (80, 170, 255)
+    assert at_goal.getpixel((41, 27)) == short.getpixel((41, 27)) == (255, 255, 255)
 
 
 # 8. a three-digit book count fits

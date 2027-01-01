@@ -56,7 +56,9 @@ WORKOUT" (`workout_count` 0), "NO HR DATA" (a workout with no `workout_load`), o
 row carries none of those. "NO WORKOUT" needs a day a push has covered (it has sleep or steps); the row the
 engine writes before any push says nothing. The Week screen reads top to bottom: the week's
 dots as planets (an earned workout is a planet in the dot's colour, an unearned one an empty orbit;
-they never touch, whatever the target), the weeks-hit streak under them, the Claude usage bar at the
+they never touch, whatever the target; a workout past the target adds a place, six at most, and
+six bring a ringed seventh under the row, whose fifth and sixth also show on Today and Books),
+the weeks-hit streak under them, the Claude usage bar at the
 bottom.
 
 Pages and grounds (2026-11-15; `notes.txt § Design` has the reasons). Every rotation page is laid
@@ -133,7 +135,8 @@ lines apply, so a past date renders today's city on that weekday. Pages:
 - **lines**: one row per line: its sign in the MTA colour with the name inside it (a nine-wide oval
   for a subway letter, a pill for a bus route; black ink on yellow lines, white elsewhere), and on
   the status board at the right the status as a word in its own colour: `OK` green, `WORK` amber (a
-  clock mark when it starts later today), `DELAYS` red, `NO SVC` red. Seven rows at most; more
+  clock mark when it starts later today), `DELAYS` red, `NO SERVICE` red (`NO SVC` beside the clock mark, where the
+  whole word has no room). Seven rows at most; more
   lines end in `+N MORE`. Line names inside an alert's text are drawn as the same signs
   (`city.mark_lines`).
 - **detail**, at most three: one per line that is not ok, most severe first, then in effect

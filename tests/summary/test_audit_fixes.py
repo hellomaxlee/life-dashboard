@@ -163,7 +163,7 @@ def test_grounded_lines_the_old_gate_rejected_now_pass(db, settings):
         "Three of three dots, load 118.",
         "Four weeks running, 7.4 h of sleep.",
         "One step at a time, load 118.",
-        "At first it was slow; load 118 by the end.",
+        "At first it was slow. Load 118 by the end.",
     ):
         assert check_device_line(line, payload, Recent(), TH).ok, line
 

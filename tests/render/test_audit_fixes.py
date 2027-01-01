@@ -482,17 +482,20 @@ def test_a_wide_hyphenated_word_breaks_after_its_hyphen_not_mid_part():
 
 def test_the_workout_sparkle_takes_the_colour_of_the_weeks_nth_dot(settings):
     from app.render.celebrate import nth_dot_color, sparkle_clip
-    from app.render.palette import CORAL, DOTS, GOLD, TEAL
+    from app.render.palette import CORAL, DOTS, GOLD, PINK, SKY, TEAL, VIOLET
 
-    assert [nth_dot_color(n) for n in (1, 2, 3, 4, None, 0)] == [
+    assert [nth_dot_color(n) for n in (1, 2, 3, 4, 5, 6, 7, None, 0)] == [
         CORAL,
         GOLD,
         TEAL,
+        VIOLET,
+        PINK,
+        SKY,
         CORAL,
         GOLD,
         GOLD,
     ]
-    assert DOTS == (CORAL, GOLD, TEAL)
+    assert DOTS == (CORAL, GOLD, TEAL, VIOLET, PINK, SKY)
     centre = (32, 26)
     for dot, colour in ((1, CORAL), (2, GOLD), (3, TEAL)):
         clip = sparkle_clip("workout", dot=dot)

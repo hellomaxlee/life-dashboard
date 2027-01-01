@@ -166,7 +166,7 @@ def test_a_night_split_by_a_long_gap_is_summed_and_a_nap_is_not(db, settings):
                     "wake_day": "2026-10-07",
                     "start_local": "2026-10-06 23:00",
                     "end_local": "2026-10-07 05:30",
-                    "asleep_h": 6.5,
+                    "asleep_h": 6.4,
                 },
             ]
         },
@@ -175,7 +175,7 @@ def test_a_night_split_by_a_long_gap_is_summed_and_a_nap_is_not(db, settings):
     recompute(db, settings, now=datetime(2026, 10, 7, 16, tzinfo=UTC))
     days = metrics_rows(db, "daily_metrics", "day_local")
     assert (days["2026-10-06"]["sleep_hours"], days["2026-10-06"]["sleep_win"]) == (7.0, True)
-    assert (days["2026-10-07"]["sleep_hours"], days["2026-10-07"]["sleep_win"]) == (6.5, False)
+    assert (days["2026-10-07"]["sleep_hours"], days["2026-10-07"]["sleep_win"]) == (6.4, False)
 
 
 def test_two_sources_reporting_the_same_night_are_not_added_together(db, settings):
@@ -226,10 +226,10 @@ def test_a_real_health_auto_export_run_name_counts_for_calibration():
 def test_a_night_over_the_upper_bound_is_not_a_sleep_win(settings):
     from app.metrics.wins import overslept, sleep_win
 
-    assert (settings.sleep_target_hours, settings.sleep_max_hours) == (7.0, 9.0)
-    cases = {6.99: False, 7.0: True, 9.0: True, 9.09: True, 9.1: False, 9.83: False}
+    assert (settings.sleep_target_hours, settings.sleep_max_hours) == (6.5, 9.0)
+    cases = {6.49: False, 6.5: True, 9.0: True, 9.09: True, 9.1: False, 9.83: False}
     for hours, win in cases.items():
-        assert sleep_win(hours, 7.0, 9.0) is win, hours
+        assert sleep_win(hours, 6.5, 9.0) is win, hours
     assert overslept(9.09, 9.0) is False, "a night that reads 9.0 is not over 9"
     assert overslept(9.1, 9.0) is True and overslept(None, 9.0) is False
-    assert sleep_win(None, 7.0, 9.0) is False
+    assert sleep_win(None, 6.5, 9.0) is False

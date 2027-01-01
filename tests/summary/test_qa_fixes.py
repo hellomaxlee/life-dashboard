@@ -93,7 +93,7 @@ def test_number_words_matching_the_payload_pass_and_articles_do_not_count(db, se
     payload = payload_for(db, settings, golden_cases()[0])
     for line in (
         "Third dot this week, load 118. A quiet week.",
-        "Three dots, seven hours the target. A day well spent.",
+        "Three dots, 6.5 hours the target. A day well spent.",
         "Load 118, a dot and a night of 7.4 h. Enough.",
     ):
         assert check_grounding(line, payload) == [], line
@@ -266,7 +266,7 @@ def test_every_candidate_fits_every_cell_lens_and_the_longest_title(db, settings
                 base = payload_for(db, settings, dict(variant, daily_metrics=metrics))
                 for lens in LENSES:
                     for line in fb.candidates(with_lens(base, lens)):
-                        assert len(line) <= DEVICE_MAX == 220, (len(line), line)
+                        assert len(line) <= DEVICE_MAX == 110, (len(line), line)
                         verdict = check_device_line(line, with_lens(base, lens), Recent(), TH)
                         assert verdict.ok, (verdict.reason, line)
 

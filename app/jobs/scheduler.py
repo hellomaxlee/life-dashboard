@@ -53,6 +53,8 @@ GOODREADS_JOB = "goodreads_poll"
 DAYBREAK_JOB = "daybreak_poll"
 DAYBREAK_ERRORS = (daybreak.DaybreakError, httpx.HTTPError)
 DAYBREAK_FIRST_DELAY = timedelta(seconds=40)
+REFRESH_JOB = "daily_refresh"
+REFRESH_MISFIRE_GRACE_S = 12 * 3600
 SUMMARY_JOB = "daily_summary"
 MONTH_JOB = "month_feature"
 CORE_JOBS = frozenset(
@@ -250,6 +252,16 @@ def run_daybreak_poll(
     return result
 
 
+def run_daily_refresh(settings: Settings, open_conn: OpenConn, scheduler: object | None) -> None:
+    """The morning refresh (Max, 2026-12-30: "at 7:30am no matter what"): pull daybreak and
+    bring the recompute forward whether or not the pull stored anything, or failed."""
+    try:
+        run_daybreak_poll(settings, open_conn, scheduler)
+    finally:
+        recompute_soon(scheduler)
+    log.info("%s: done", REFRESH_JOB)
+
+
 def run_daily_summary(settings: Settings, open_conn: OpenConn) -> str:
     """Write today's summary (home-timezone day). Stored line → no model call."""
     day = local_day(now_utc(), settings.home_tz)
@@ -430,6 +442,18 @@ def build_scheduler(
             id=DAYBREAK_JOB,
             misfire_grace_time=settings.daybreak.poll_minutes * 60,
             next_run_time=moment + DAYBREAK_FIRST_DELAY,
+        )
+        refresh_hour, refresh_minute = parse_hh_mm(settings.daybreak.refresh_time)
+        scheduler.add_job(
+            guarded(
+                REFRESH_JOB,
+                lambda: run_daily_refresh(settings, open_conn, scheduler),
+                stats,
+                quiet=DAYBREAK_ERRORS,
+            ),
+            CronTrigger(hour=refresh_hour, minute=refresh_minute, timezone=tz),
+            id=REFRESH_JOB,
+            misfire_grace_time=REFRESH_MISFIRE_GRACE_S,
         )
     summary_hour, summary_minute = parse_hh_mm(settings.summary.time)
     first_summary = {}
