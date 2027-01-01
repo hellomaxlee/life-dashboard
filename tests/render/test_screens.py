@@ -162,7 +162,7 @@ def test_today_states(settings):
     missing, _ = load(NO_READING, settings)
     assert render_today(missing).poster.getpixel((2, 27)) == theme_for(missing).track
     for any_view in (view, short, missing):
-        assert render_today(any_view).poster.getpixel((44, 25)) == (255, 255, 255)
+        assert render_today(any_view).poster.getpixel((41, 25)) == (255, 255, 255)
 
 
 def test_sleep_is_truncated_never_rounded_up():

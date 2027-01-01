@@ -131,7 +131,7 @@ def test_gate_failure_regenerates_once_with_the_reason_then_falls_back(db, setti
     retry = client.requests[1]["messages"][0]["content"]
     assert "rejected: grounding: 124 not in payload" in retry
     assert_fell_back(db, result)
-    assert result.line.endswith(" Yesterday made the third dot this week, load 118.")
+    assert result.line.endswith(" Third dot this week, load 118.")
     assert [a["result"] for a in result.attempts[:2]] == ["grounding: 124 not in payload"] * 2
     assert stored_metrics(db, SHOWN)[run.DEVICE_KEY] == result.line
 
@@ -292,5 +292,5 @@ def test_morning_run_describes_yesterdays_dot_in_the_fallback(db, settings):
     )
     result = write_summary(db, settings, SHOWN, now=NOW)
     assert_fell_back(db, result)
-    assert result.line.endswith(" Yesterday made the third dot this week, load 118.")
-    assert not result.line.startswith("Yesterday"), "the thought leads"
+    assert result.line.endswith(" Third dot this week, load 118.")
+    assert not result.line.startswith("Third"), "the thought leads"

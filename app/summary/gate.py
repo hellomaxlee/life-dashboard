@@ -2,7 +2,7 @@
 names the reason. The same gate judges the model's line and the fallback's.
 
 Rules, in order:
-  length      the device line is 1 to 220 characters, no control characters
+  length      the device line is 1 to 110 characters, no control characters
   grounding   every number token (digits, optional decimals, a bare ".5", thousands commas
               removed, digits glued to letters as in "x2"; "VO2" and "Z1".."Z5" are names)
               equals a number in the payload: "7.4" is 7.4, "118" is 118 or 118.0, "7" is 7.0.
@@ -52,13 +52,18 @@ Rules, in order:
               ("rest is where the training lands") passes.
   hard-days   in the week after a broken week only: no "streak", no "next week"
   wellness    HRV, resting heart rate, VO2 max, daylight only when the payload has a fact
+  punctuation no semicolon, no em or en dash, and no hyphen standing in for one (" - ",
+              "--") except the one before the author of a quotation (Max, 2027-01-01: "no
+              semicolons or em dashes"). Read before any folding of dashes; a bank entry
+              that has one is never offered (`offered`), since a quotation is never edited
   opening     the first three words do not open any of the last 14 lines
   similarity  character-trigram Jaccard against each of the last 30 lines is at most the
               configured threshold
 
 A finished book's title is a stored value: it is replaced by a neutral word before the
-grounding, ban, names, rest, hard-days and wellness checks, so "#1" in a series title is not an
-invented number. Length is measured on the line as written.
+grounding, ban, names, rest, hard-days, wellness and punctuation checks, so "#1" in a series
+title is not an invented number and a dash in a title is the title's own. Length is measured
+on the line as written.
 """
 
 from __future__ import annotations
@@ -68,9 +73,9 @@ import unicodedata
 from dataclasses import dataclass, field
 
 from app.summary.payload import Payload
-from app.summary.quotes import AUTHOR_ALIASES, QUOTES, Quote
+from app.summary.quotes import AUTHOR_ALIASES, QUOTES, Quote, display, for_lens
 
-DEVICE_MAX = 220
+DEVICE_MAX = 110
 RECENT_OPENING_LINES = 14
 RECENT_SIMILARITY_LINES = 30
 SOURCE_WINDOW_LINES = 14
@@ -711,6 +716,52 @@ def check_length(line: str) -> list[str]:
     return []
 
 
+HYPHENS = str.maketrans({"\u2010": "-", "\u2011": "-"})
+DASHES = re.compile(r"[\u2012-\u2015\u2212\u2e3a\u2e3b]|--|-(?=\s|$)")
+ATTRIBUTION_HYPHEN = re.compile(
+    r'(["\u201d])\s+-\s+(?=(?:'
+    + "|".join(re.escape(name) for names in AUTHOR_ALIASES.values() for name in names)
+    + r")\b)",
+    re.IGNORECASE,
+)
+QUOTATION_AS_WRITTEN = re.compile(r'["\u201c]([^"\u201c\u201d]*)["\u201d]')
+
+
+def _in_the_banks_words(line: str) -> str:
+    """Each bank quotation in the bank's own punctuation, which is what gets stored
+    (`canonical_quotes`); the rest of the line exactly as written, dashes unfolded."""
+
+    def exact(match: re.Match[str]) -> str:
+        entry = bank_entry(match.group(1))
+        return f'"{entry.text}"' if entry else match.group(0)
+
+    return QUOTATION_AS_WRITTEN.sub(exact, line)
+
+
+def check_punctuation(line: str) -> list[str]:
+    """Read after NFKC, so a fullwidth or small form is the mark it stands for, and with the
+    two Unicode hyphens as the plain one; a hyphen inside a word or before a figure passes."""
+    text = unicodedata.normalize("NFKC", _in_the_banks_words(line)).translate(HYPHENS)
+    if ";" in text:
+        return ["punctuation: semicolon; write two short sentences"]
+    if DASHES.search(ATTRIBUTION_HYPHEN.sub(r"\1 ", text)):
+        return [
+            "punctuation: dash; use a period or a comma, and a plain hyphen only before the "
+            "author of a bank quotation"
+        ]
+    return []
+
+
+def offered(lens: str) -> tuple[Quote, ...]:
+    """The lens's bank entries that can be shown as they stand: short enough with their
+    author, and with no semicolon or dash, because a quotation is never edited."""
+    return tuple(
+        q
+        for q in for_lens(lens)
+        if not check_length(display(q)) and not check_punctuation(display(q))
+    )
+
+
 def check_grounding(line: str, payload: Payload) -> list[str]:
     text = without_bank_quotes(without_title(line, payload))
     bad = odd_numerals(text) + ungrounded_numbers(text, payload.numbers())
@@ -869,6 +920,7 @@ def _content_checks(line: str, payload: Payload, recent: Recent) -> list[str]:
         or check_rest_claim(text, payload)
         or check_hard_day(text, payload)
         or check_wellness(text, payload)
+        or check_punctuation(text)
     )
 
 

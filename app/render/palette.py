@@ -71,7 +71,8 @@ MTA_PURPLE: Color = (185, 51, 173)
 BUS_BLUE: Color = (0, 84, 204)
 BULLET_INK: Color = (0, 0, 0)
 
-DOTS: tuple[Color, ...] = (CORAL, GOLD, TEAL)
+# The week's planets, a colour each for the six the row can hold (Max, 2027-01-01).
+DOTS: tuple[Color, ...] = (CORAL, GOLD, TEAL, VIOLET, PINK, SKY)
 SPINES: tuple[Color, ...] = (CORAL, GOLD, TEAL, VIOLET, PINK, SKY, GREEN)
 CONFETTI: tuple[Color, ...] = (CORAL, GOLD, TEAL, VIOLET, PINK, SKY, GREEN, WHITE)
 # The family `hue()` walks, in hue order.

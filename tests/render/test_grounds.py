@@ -324,7 +324,7 @@ def test_today_keeps_its_hills_its_label_hierarchy_and_a_ring_that_can_be_seen(d
     assert marks and all(contrast(mark, HILL_FRONT) >= WORD_FLOOR for mark in marks), marks
 
 
-@pytest.mark.parametrize("target", [1, 2, 3, 4, 5, 7])
+@pytest.mark.parametrize("target", [1, 2, 3, 4, 5, 6, 7])
 def test_planets_and_orbits_never_touch_whatever_the_weekly_target(target, settings):
     view = replace(load(COMBOS[0], settings)[0], week_target=target, week_dots=max(target - 1, 1))
     for day in WEEK:

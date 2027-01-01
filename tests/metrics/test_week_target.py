@@ -16,12 +16,14 @@ from app.render.view import view_from_metrics
 TZ = "America/New_York"
 
 
-def test_the_shipped_target_is_five_from_the_seventh_of_december(settings):
+def test_the_shipped_target_is_five_from_december_and_four_from_the_new_years_week(settings):
     assert settings.week_target == 3
-    assert settings.week_target_from == ((date(2026, 12, 7), 5),)
+    assert settings.week_target_from == ((date(2026, 12, 7), 5), (date(2026, 12, 28), 4))
     assert settings.week_target_for(date(2026, 11, 30)) == 3
     assert settings.week_target_for(date(2026, 12, 7)) == 5
-    assert settings.week_target_for(date(2027, 6, 7)) == 5
+    assert settings.week_target_for(date(2026, 12, 21)) == 5
+    assert settings.week_target_for(date(2026, 12, 28)) == 4
+    assert settings.week_target_for(date(2027, 6, 7)) == 4
 
 
 def test_the_latest_entry_on_or_before_the_week_wins(settings):

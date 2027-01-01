@@ -7,7 +7,7 @@ A wall-mounted LED panel that shows my sleep, workouts, reading, weather, and tr
 ## What it shows
 
 - Sleep and workout data from Apple Health, sent by the Health Auto Export app to a REST endpoint.
-- Progress toward five workouts a week. Each earned workout is drawn as a planet, and one not yet earned is an empty orbit.
+- Progress toward four workouts a week. Each earned workout is a planet in its own colour, and one not yet earned is an empty orbit. A fifth and a sixth also turn up on the Today and Books screens, and all six bring a ringed seventh.
 - Delays on the bus and train lines I use, from MTA alerts.
 - Reading progress for the year, from my public Goodreads `read` shelf.
 - Daily weather.

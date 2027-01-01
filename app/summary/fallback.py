@@ -1,12 +1,12 @@
 """Rule-based copy for when the model is unavailable, over budget, or rejected twice.
 
-The line is read in the morning and follows the model's voice: the thought leads and the
-day's numbers are optional context. On an ordinary day (a dot, or no workout on record)
-the candidates are of three kinds, and the date decides which kind is tried first, so the
-kinds take turns:
-a quote from the bank for the day's lens with its author (`quotes.display`), a thought of
-our own chosen by lens and situation, and a thought followed by the fact clause (the one day
-in three that touches a number). A finished book is a win and is always named, after the
+The line is read in the morning and follows the model's voice: one thought and one figure,
+in two short sentences (Max, 2027-01-01: "more concise each day", "combine philosophical and
+data analysis elements"). On an ordinary day (a dot, or no workout on record) the candidates
+are a thought of our own, chosen by lens and situation, followed by the fact clause; a quote
+from the bank for the day's lens with its author (`quotes.display`), followed by the fact
+clause when both fit; and a thought alone. Two days in three the thought is tried first, the
+third day the quote. A finished book is a win and is always named, after the
 thought. A day with no workout on record is never called rest (Max, 2026-10-04: absence of
 a record is not evidence of rest, weekends included): its fact clause is the sleep alone,
 its thoughts speak of rest only as an idea, and the same gate check that binds the model
@@ -16,7 +16,7 @@ heart-rate data (nodot), a scored workout under the load bar (under: the nodot t
 that do not blame the record).
 
 The fact clause is at most FACT_MAX characters and a thought at most THOUGHT_MAX, and every
-bank entry fits with its attribution, so every candidate fits the device line whatever the
+offered bank entry fits with its attribution, so every candidate fits the device line whatever the
 numbers or the book title. Candidates are tried in order until one passes the same gate the
 model's line must pass, so a quote or an author seen in the last 14 lines is skipped. The
 last resort is the fact clause alone, checked for everything but similarity, so the display
@@ -39,17 +39,19 @@ from app.summary.gate import (
     check_hard_day,
     check_length,
     check_names,
+    check_punctuation,
     check_rest_claim,
     check_wellness,
+    offered,
     without_title,
 )
 from app.summary.payload import LENSES, Payload
-from app.summary.quotes import display, for_lens
+from app.summary.quotes import display
 
-FACT_MAX = 60
+FACT_MAX = 58
 THOUGHT_MAX = DEVICE_MAX - FACT_MAX - 1
 HARD_SITUATIONS = frozenset({"missing", "nodot", "under"})
-ULTIMATE_LINE = "Today is on the record; the numbers are on the web page."
+ULTIMATE_LINE = "Today is on the record. The numbers are on the web page."
 COUNT_WORDS = ("No", "One", "Two", "Three", "Four", "Five", "Six", "Seven")
 
 WELLNESS_LABELS = {
@@ -67,18 +69,18 @@ THOUGHTS: dict[str, dict[str, tuple[str, ...]]] = {
             "One thing in your hands, handled.",
         ),
         "quiet": (
-            "The schedule is not yours; the response is.",
+            "The schedule is not yours. The response is.",
             "What is in reach is enough to work with.",
-            "The day is not yours to grade; the next choice is.",
+            "The day is not yours to grade. The next choice is.",
         ),
         "nodot": (
-            "The work was yours; the record was not.",
+            "The work was yours. The record was not.",
             "You control the effort, not the sensor.",
             "What you did is done, scored or not.",
         ),
         "missing": (
             "Not knowing is fine. Guessing is what to avoid.",
-            "The record is late; the day still happened.",
+            "The record is late. The day still happened.",
             "The data will come when it comes.",
         ),
     },
@@ -86,15 +88,15 @@ THOUGHTS: dict[str, dict[str, tuple[str, ...]]] = {
         "train": (
             "What you repeat is what you become.",
             "A habit is built from unremarkable days.",
-            "The dot is small; the pattern behind it is not.",
+            "The dot is small. The pattern behind it is not.",
         ),
         "quiet": (
             "Rest is part of the pattern, not a gap in it.",
             "Habits are kept in weeks, not single days.",
-            "The week is the habit; this was one of its days.",
+            "The week is the habit. This was one of its days.",
         ),
         "nodot": (
-            "The habit was kept; the record missed it.",
+            "The habit was kept. The record missed it.",
             "Showing up is the habit. The rest is bookkeeping.",
             "The pattern held even where the data did not.",
         ),
@@ -106,9 +108,9 @@ THOUGHTS: dict[str, dict[str, tuple[str, ...]]] = {
     },
     "non-attachment": {
         "train": (
-            "The effort is yours; the number is just a number.",
+            "The effort is yours. The number is just a number.",
             "Done, and then let go of.",
-            "The work was the point; the dot is its shadow.",
+            "The work was the point. The dot is its shadow.",
         ),
         "quiet": (
             "Begin again today, without drama.",
@@ -116,9 +118,9 @@ THOUGHTS: dict[str, dict[str, tuple[str, ...]]] = {
             "A day without a dot is a day, not a verdict.",
         ),
         "nodot": (
-            "The effort is yours; the score is not.",
+            "The effort is yours. The score is not.",
             "Unscored work is still work.",
-            "Let the missing dot go; keep the work.",
+            "Let the missing dot go. Keep the work.",
         ),
         "missing": (
             "The result is not yours to hold, nor the record.",
@@ -130,7 +132,7 @@ THOUGHTS: dict[str, dict[str, tuple[str, ...]]] = {
         "train": (
             "Notice what the number makes you want.",
             "A feeling after is information, not orders.",
-            "Notice the pull to do more; it is not a need.",
+            "Notice the pull to do more. It is not a need.",
         ),
         "quiet": (
             "Worth noticing how you count a day like this.",
@@ -145,13 +147,13 @@ THOUGHTS: dict[str, dict[str, tuple[str, ...]]] = {
         "missing": (
             "A blank is worth noticing, not filling.",
             "A gap in the data is not a gap in the day.",
-            "Guesses fill blanks too eagerly; let it be.",
+            "Guesses fill blanks too eagerly. Let it be.",
         ),
     },
     "resilience": {
         "train": (
             "Discomfort held, work done.",
-            "The hard part was starting; that is behind you.",
+            "The hard part was starting. That is behind you.",
             "Steady beats dramatic, and this was steady.",
         ),
         "quiet": (
@@ -173,7 +175,7 @@ THOUGHTS: dict[str, dict[str, tuple[str, ...]]] = {
     "rest-as-work": {
         "train": (
             "Adaptation happens after, not during.",
-            "The work is done; now it gets absorbed.",
+            "The work is done. Now it gets absorbed.",
             "Recovery finishes what the workout started.",
         ),
         "quiet": (
@@ -189,7 +191,7 @@ THOUGHTS: dict[str, dict[str, tuple[str, ...]]] = {
         "missing": (
             "Rest does not need a reading to count.",
             "The night did its work, logged or not.",
-            "Sleep happened; the record is what is late.",
+            "Sleep happened. The record is what is late.",
         ),
     },
     "plain gratitude": {
@@ -219,9 +221,9 @@ THOUGHTS: dict[str, dict[str, tuple[str, ...]]] = {
 
 RECORD_ONLY_THOUGHTS = frozenset(
     {
-        "The work was yours; the record was not.",
+        "The work was yours. The record was not.",
         "You control the effort, not the sensor.",
-        "The habit was kept; the record missed it.",
+        "The habit was kept. The record missed it.",
         "The pattern held even where the data did not.",
         "A missing number is easy to take personally.",
         "The work held up even when the record did not.",
@@ -285,17 +287,17 @@ def fact_options(payload: Payload) -> list[str]:
         elif day.get("quality_workout") and _credited_without_load(day, d["targets"]):
             word = week.get("dots_word")
             how = _credit_words(day)
-            core = [f"yesterday's dot was {how}, {sleep_text}."]
+            core = [f"yesterday's dot was {how}."]
             if word and word != "no":
-                core.insert(0, f"yesterday made the {word} dot {week['relation']}, {how}.")
+                core.insert(0, f"{word} dot {week['relation']}, {how}.")
         elif day.get("quality_workout"):
             workout_load = day.get("workout_load")
             tail = f"load {workout_load}" if workout_load is not None else sleep_text
             word = week.get("dots_word")
             if cell.streak_state == "never-started" and dots == 1 and workout_load is not None:
-                core = [f"first quality workout on record yesterday, {tail}."]
+                core = [f"first dot on record yesterday, {tail}."]
             elif word and word != "no":
-                core = [f"yesterday made the {word} dot {week['relation']}, {tail}."]
+                core = [f"{word} dot {week['relation']}, {tail}."]
             else:
                 core = [f"yesterday earned a dot, {tail}."]
         elif (day.get("workout_count") or 0) > 0:
@@ -398,7 +400,7 @@ def _rotated(items: tuple[str, ...], start: int) -> list[str]:
 def quote_lines(payload: Payload) -> list[str]:
     """The lens's bank entries as shown, starting one further on each time the lens returns."""
     ordinal = date.fromisoformat(payload.day_local).toordinal()
-    entries = tuple(display(q) for q in for_lens(payload.lens))
+    entries = tuple(display(q) for q in offered(payload.lens))
     return _rotated(entries, ordinal // 7)
 
 
@@ -410,14 +412,11 @@ def candidates(payload: Payload) -> list[str]:
     if situation in HARD_SITUATIONS:
         return [f"{fact} {thought}" for thought in thoughts]
     with_fact = [f"{thought} {fact}" for thought in thoughts]
-    quotes = quote_lines(payload)
-    if payload.data["day"].get("book_finished"):
-        return with_fact + quotes + thoughts
-    return [
-        with_fact + quotes + thoughts,
-        quotes + thoughts + with_fact,
-        thoughts + quotes + with_fact,
-    ][ordinal % 3]
+    bare = quote_lines(payload)
+    quoted = [f"{q}. {fact}" for q in bare if len(q) + 2 + len(fact) <= DEVICE_MAX] + bare
+    if payload.data["day"].get("book_finished") or ordinal % 3 != 1:
+        return with_fact + quoted + thoughts
+    return quoted + with_fact + thoughts
 
 
 def _lens_order(payload: Payload) -> list[str]:
@@ -439,6 +438,7 @@ def fallback_line(payload: Payload, recent: Recent, threshold: float) -> Fallbac
     text = without_title(fact, payload)
     reasons = (
         check_length(fact)
+        or check_punctuation(text)
         or check_grounding(fact, payload)
         or check_ban(text)
         or check_names(text, recent.sources_named)

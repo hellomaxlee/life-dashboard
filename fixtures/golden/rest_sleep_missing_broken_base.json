@@ -53,7 +53,7 @@
       },
       "2026-10-06": {
         "sleep_hours": 6.9,
-        "sleep_win": false
+        "sleep_win": true
       },
       "2026-09-29": {
         "quality_workout": true,

@@ -32,7 +32,7 @@ def test_fixture_builds_the_expected_view(settings):
         streak_weeks=4,
         today_dot=True,
         sleep_hours=7.4,
-        sleep_target_hours=7.0,
+        sleep_target_hours=6.5,
         steps=8412,
         as_of_utc="2026-09-30T22:10:00Z",
         books_ytd=3,

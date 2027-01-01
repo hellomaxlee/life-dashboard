@@ -20,11 +20,15 @@ target = 3
 # The target from a given Monday on; a week before the first date here keeps `target`, so
 # weeks already scored are not rescored (Max, 2026-12-08: "increase the number of workout
 # bubbles per week to 5").
+# Max, 2027-01-01: "Reduce to four planets as target but be able to collect up to six", from
+# the week then in progress; the Week screen draws up to six (screens.MAX_PLANETS).
 [week.target_from]
 2026-12-07 = 5
+2026-12-28 = 4
 
 [sleep]
-target_hours = 7.0
+# Max, 2027-01-01: "6.5-9 hours I think should be target range" (was 7 to 9).
+target_hours = 6.5
 # A night shown as more than this is over the band: yellow on the frame and not a sleep win
 # (Max, 2026-10-09).
 max_hours = 9.0

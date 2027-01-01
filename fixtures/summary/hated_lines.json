@@ -125,7 +125,31 @@
     },
     {
       "line": "Steady is the whole point, and the point is to keep it steady, every single day you can, which is most of them, and on the days you cannot the point is still there waiting, unbothered, exactly where you left it the last time you looked for it.",
-      "reason": "length: 243 chars, limit 220"
+      "reason": "length: 243 chars, limit 110"
+    },
+    {
+      "line": "The effort is yours; the result is not.",
+      "reason": "punctuation: semicolon"
+    },
+    {
+      "line": "The effort is yours \u2014 the result is not.",
+      "reason": "punctuation: dash"
+    },
+    {
+      "line": "The effort is yours \u2013 the result is not.",
+      "reason": "punctuation: dash"
+    },
+    {
+      "line": "The effort is yours - the result is not.",
+      "reason": "punctuation: dash"
+    },
+    {
+      "line": "The effort is yours -- the result is not.",
+      "reason": "punctuation: dash"
+    },
+    {
+      "line": "\"It rests by changing.\" - Heraclitus - and so do you.",
+      "reason": "punctuation: dash"
     },
     {
       "line": "One dot last week. The streak is gone; nothing to do but begin.",

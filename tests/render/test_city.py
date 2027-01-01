@@ -64,7 +64,7 @@ from app.render.city import (
     wrap_headline,
 )
 from app.render.font import BODY, SMALL, text_width
-from app.render.frame import SIZE
+from app.render.frame import SIZE, new_frame
 from app.render.gamma import led_gamma
 from app.render.palette import (
     AMBER,
@@ -475,9 +475,10 @@ def test_the_lines_page_shows_every_line_with_its_badge_and_a_matching_word(monk
     drawn = pages[1][2:]
     tight, rows = line_rows(7)
     assert not tight and rows == [8, 16, 24, 32, 40, 48, 56]
-    words = {"ok": "OK", "planned": "WORK", "delays": "DELAYS", "suspended": "NO SVC"}
+    words = {"ok": "OK", "planned": "WORK", "delays": "DELAYS", "suspended": "NO SERVICE"}
     assert words == STATUS_WORDS and set(words) == set(STATUS_ORDER)
     colours = {"ok": GREEN, "planned": AMBER, "delays": RED, "suspended": RED}
+    drawn = [("NO SERVICE", *r[1:]) if r[0] == "NO" else r for r in drawn if r[0] != "SERVICE"]
     statuses = [r for r in drawn if r[0] in words.values()]
     assert len(statuses) == len(marked)
     for line, y, word in zip(marked, rows, statuses, strict=True):
@@ -600,14 +601,15 @@ def test_detail_pages_are_most_severe_first_then_now_before_later(monkeypatch):
     for frame, name in zip(clip.frames[2:], ("M", "W", "Q103"), strict=True):
         line = next(item for item in city.lines if item.line == name)
         assert frame.getpixel((LEFT + 3, HEADER_Y - 1)) == line_color(line), "three, in that order"
-    headers = [r for r in recorded if r[2] == HEADER_Y and r[0] in STATUS_WORDS.values()][-3:]
+    shown = {"NO", "DELAYS"}
+    headers = [r for r in recorded if r[2] == HEADER_Y and r[0] in shown][-3:]
     assert [r[0] for r in recorded if r[0].endswith("MORE")] == ["+1 MORE"]
     more = next(r for r in recorded if r[0] == "+1 MORE")
     last_body = [r for r in recorded[recorded.index(headers[-1]) :] if r[2] >= DETAIL_TOP]
     assert last_body[-1][2] + 7 <= more[2] or last_body[0] == more, "the count has its own line"
     assert more[2] + SMALL.height - 1 <= DETAIL_BOTTOM
-    words = [r[0] for r in recorded if r[2] == HEADER_Y and r[0] in STATUS_WORDS.values()]
-    assert words[-3:] == ["NO SVC", "DELAYS", "DELAYS"]
+    words = [r[0] for r in recorded if r[2] == HEADER_Y and r[0] in shown]
+    assert words[-3:] == ["NO", "DELAYS", "DELAYS"]
     assert len({frame.tobytes() for frame in clip.frames}) == 5
 
     three = status(lines=lines(("N", "planned", False), ("W", "delays", True), ("M", "ok", True)))
@@ -982,3 +984,31 @@ def test_lines_named_in_a_headline_are_marked_and_drawn_as_their_signs(monkeypat
     ink = [x for x in range(LEFT, LEFT + 9) for y in full_rows if bullet.getpixel((x, y)) == BLACK]
     assert (min(yellow), max(yellow)) == (LEFT, LEFT + 8), "a nine-wide bullet"
     assert (min(ink), max(ink)) == (LEFT + 2, LEFT + 6), "the N sits centred, a rim each side"
+
+
+@pytest.mark.parametrize(
+    ("name", "kind", "now", "words"),
+    [
+        ("N", "subway", True, ["NO", "SERVICE"]),
+        ("Q103", "bus", True, ["NO", "SERVICE"]),
+        ("N", "subway", False, ["NO SVC"]),
+        ("Q103", "bus", False, ["NO SVC"]),
+        ("BX12SBS", "bus", True, ["NO SVC"]),
+    ],
+)
+def test_no_service_is_whole_unless_the_clock_or_a_long_sign_needs_the_room(
+    monkeypatch, name, kind, now, words
+):
+    """The clock says a suspension has not begun, so it is never dropped for the longer word."""
+    recorded = record_text(monkeypatch)
+    frame = new_frame(BLACK)
+    line = LineStatus(line=name, kind=kind, status="suspended", now=now)
+    sign_end = city_screen.draw_bullet(frame, 20, line)
+    recorded.clear()
+    city_screen.draw_row(frame, 20, line)
+    status = [r for r in recorded if r[0] != name]
+    assert [r[0] for r in status] == words
+    assert status[0][1] >= sign_end + 3
+    red = {x for x in range(SIZE) for y in range(20, 27) if frame.getpixel((x, y)) == RED}
+    assert max(red) <= RIGHT
+    assert (max(red) - (status[-1][1] + text_width(words[-1]) - 1) > 2) is (not now), "the clock"

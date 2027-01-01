@@ -86,6 +86,8 @@ WORD_WIDTH = SIZE - LEFT
 PAGE_MS = 2000
 TITLE_GAP = 3
 AS_OF_Y = 58
+# The most the pages will show of a stored line. New lines are held to gate.DEVICE_MAX (110);
+# the lines written before 2027-01-01 ran to 220 and still show whole.
 SUMMARY_MAX_CHARS = 220
 SUMMARY_LINE_YS = (45, 54)
 PAGE_PIP_Y = SIZE - 1
@@ -145,7 +147,8 @@ def draw_ring(
 
 
 PLANET_MIN_RADIUS = 5
-SMALL_PLANET_RADIUS = 4
+SMALL_PLANET_RADIUS = 3
+MAX_PLANETS = 6
 PLANET_GROW = 1
 PLANET_GAP = 4
 
@@ -154,9 +157,10 @@ def draw_planet(frame: Frame, cx: int, cy: int, radius: int, color: Color, index
     """A weekly dot as a small world: the dot's own colour, a night side to the lower right,
     a glint to the upper left, and two bands in the next colour of the family, set a row
     lower on every second planet so neighbours differ. No ring: beside its neighbours it read
-    as stray white dashes (display audit, 2026-11-15). At SMALL_PLANET_RADIUS, the size of
-    five to a row (Max, 2026-12-08: "make the five dots planets again"), it keeps the night
-    side, one band and a one-LED glint. Under that it is the plain disc: no room for detail."""
+    as stray white dashes (display audit, 2026-11-15). Under PLANET_MIN_RADIUS, the sizes of
+    five and six to a row (Max, 2026-12-08: "make the five dots planets again"), it keeps the
+    night side, one band and a one-LED glint. Under SMALL_PLANET_RADIUS it is the plain disc:
+    no room for detail."""
     draw_disc(frame, cx, cy, radius, color)
     if radius < SMALL_PLANET_RADIUS:
         return
@@ -247,8 +251,56 @@ def dot_layout(target: int) -> tuple[list[int], int]:
     return centres, radius
 
 
+def planets_in_row(dots: int | None, target: int) -> int:
+    """How many places the week's row has: the target, and one more for each workout past it
+    up to MAX_PLANETS (Max, 2027-01-01: four as the target, "collect up to six"). The places
+    past the target appear only once earned, so the row never asks for more."""
+    return max(target, min(dots or 0, MAX_PLANETS))
+
+
 def dot_color(index: int) -> Color:
     return DOTS[index % len(DOTS)]
+
+
+# The fifth and sixth planets also turn up on other screens once earned, and all six bring a
+# seventh, ringed, under the Week row (Max, 2027-01-01: "the fifth and sixth planet show up in
+# places on the life dashboard if completed", "a seventh planet for completing all six").
+# Each place is clear of every word: Today's corner of sky between the date and the sleep
+# unit's "h"; the gap over the reading lamp on Books.
+TODAY_PLANET = (58, 11)
+BOOKS_PLANET = (57, 29)
+FULL_ROW_Y = 12
+SEVENTH_AT = (32, 21)
+SEVENTH_RADIUS = 4
+SEVENTH_COLOR = GREEN
+RING_REACH = (8.5, 2.2)
+RING_TILT = -0.3
+
+
+def has_bonus_planet(view: DayView, number: int) -> bool:
+    """Whether the week has earned its `number`th planet as one past the target."""
+    return view.week_target < number <= (_count(view.week_dots) or 0)
+
+
+def draw_bonus_planet(frame: Frame, view: DayView, number: int, at: tuple[int, int]) -> None:
+    """The week's fifth or sixth planet, as the Week row draws it, at home on another screen."""
+    if has_bonus_planet(view, number):
+        index = number - 1
+        draw_planet(frame, *at, SMALL_PLANET_RADIUS, dot_color(index), index)
+
+
+def draw_seventh_planet(frame: Frame) -> None:
+    """The prize for all six: the one planet with a ring, tilted, behind it and then in front."""
+    cx, cy = SEVENTH_AT
+    draw_planet(frame, cx, cy, SEVENTH_RADIUS, SEVENTH_COLOR, 0)
+    for step in range(128):
+        angle = 2 * math.pi * step / 128
+        along, across = RING_REACH[0] * math.cos(angle), RING_REACH[1] * math.sin(angle)
+        dx = round(along * math.cos(RING_TILT) - across * math.sin(RING_TILT))
+        dy = round(along * math.sin(RING_TILT) + across * math.cos(RING_TILT))
+        if across < 0 and _in_disc(dx, dy, SEVENTH_RADIUS):
+            continue
+        frame.putpixel((cx + dx, cy + dy), GOLD)
 
 
 def _count(value: int | None) -> int | None:
@@ -274,23 +326,28 @@ def _week_frame(view: DayView, now: datetime) -> Frame:
     frame = new_frame(ground)
     theme = theme_for(view)
     draw_text(frame, LEFT, 2, "WEEK", day_accent(view.day_local), SMALL)
-    centres, radius = dot_layout(view.week_target)
     dots = _count(view.week_dots)
+    places = planets_in_row(dots, view.week_target)
+    centres, radius = dot_layout(places)
     streak = _count(view.streak_weeks)
     if dots is None:
         draw_text_right(frame, RIGHT, 2, "NO DATA", TEXT, SMALL)
     else:
         draw_text_right(frame, RIGHT, 2, f"{dots} OF {view.week_target}", TEXT, SMALL)
-    pitch = SIZE // max(view.week_target, 1)
+    pitch = SIZE // max(places, 1)
     world = min(radius + PLANET_GROW, (pitch - PLANET_GAP) // 2)
     world = world if radius >= PLANET_MIN_RADIUS else radius
+    full = has_bonus_planet(view, MAX_PLANETS)
+    row_y = FULL_ROW_Y if full else DOT_ROW_Y
     for index, cx in enumerate(centres):
         if dots is None:
-            draw_ring(frame, cx, DOT_ROW_Y, world, on_page(frame, cx, DOT_ROW_Y, theme.ring), True)
+            draw_ring(frame, cx, row_y, world, on_page(frame, cx, row_y, theme.ring), True)
         elif index < dots:
-            draw_planet(frame, cx, DOT_ROW_Y, world, dot_color(index), index)
+            draw_planet(frame, cx, row_y, world, dot_color(index), index)
         else:
-            draw_ring(frame, cx, DOT_ROW_Y, world, on_page(frame, cx, DOT_ROW_Y, theme.ring))
+            draw_ring(frame, cx, row_y, world, on_page(frame, cx, row_y, theme.ring))
+    if full:
+        draw_seventh_planet(frame)
 
     if streak is None:
         draw_text_centered(frame, STREAK_Y + 2, "STREAK NO DATA", TEXT, SMALL)
@@ -303,8 +360,10 @@ def _week_frame(view: DayView, now: datetime) -> Frame:
 
 def render_week(view: DayView, now: datetime) -> Clip:
     """One planet per target workout on the weekday's ground (an unearned one is an empty
-    orbit), the weeks-hit streak under them, the Claude usage bar at the bottom. No stars:
-    beside the streak line they read as stray marks (Max, 2026-11-15).
+    orbit) and one for each workout past the target, up to MAX_PLANETS, whose completion
+    brings a ringed seventh under the row; then the weeks-hit streak, and the Claude usage
+    bar at the bottom. No stars: beside the streak line they read as stray marks (Max,
+    2026-11-15).
     A still even when the usage reading is stale: amber dot, amber age line."""
     return still(_week_frame(view, now))
 
@@ -344,12 +403,15 @@ def _hours_label(hours: float) -> str:
 
 
 def sleep_goal_label(view: DayView) -> str:
-    """The band, "GOAL 7-9H"; the target alone when the band does not fit beside "SLEEP"."""
+    """The band, "GOAL 7-9H", without its unit when that is what fits beside "SLEEP" ("GOAL
+    6.5-9"); the target alone when neither does."""
     low, high = _hours_label(view.sleep_target_hours), _hours_label(view.sleep_max_hours)
     band = f"GOAL {low[:-1]}-{high}"
     room = RIGHT - LEFT + 1 - text_width("SLEEP", SMALL) - TITLE_GAP
-    if view.sleep_max_hours > view.sleep_target_hours and text_width(band, SMALL) <= room:
-        return band
+    if view.sleep_max_hours > view.sleep_target_hours:
+        for label in (band, band[:-1]):
+            if text_width(label, SMALL) <= room:
+                return label
     return f"GOAL {low}"
 
 
@@ -458,6 +520,7 @@ def today_facts(view: DayView, now: datetime | None = None, as_of_text: str | No
     draw_text_right(frame, RIGHT, 2, stamp, TEXT, SMALL)
 
     draw_bitmap(frame, LEFT, 11, MOON, VIOLET)
+    draw_bonus_planet(frame, view, 5, TODAY_PLANET)
     target_x = LEFT + int(view.sleep_target_hours / SLEEP_BAR_HOURS * 60)
     fill_rect(frame, LEFT, 26, RIGHT, 28, slot(ground, theme.track))
     if not valid_sleep_hours(view.sleep_hours):
@@ -801,6 +864,7 @@ def _books_base(view: DayView) -> Frame:
         pixels[x, y] = overgrowth_ink(x, y)
     _draw_decor(frame, 0, plant_rows(streak))
     _draw_decor(frame, 1, LAMP, {"y": lamp_shade(view)})
+    draw_bonus_planet(frame, view, 6, BOOKS_PLANET)
     if all(tier == 0 for tier, *_ in slots):
         _draw_decor(frame, 1, BOOKWORM, x0=BOOKWORM_X)
     return frame

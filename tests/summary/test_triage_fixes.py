@@ -17,9 +17,9 @@ from tests.summary.conftest import FakeClient, golden_cases, reply, seed, shown_
 
 NOW = datetime(2026, 10, 8, 10, 50, tzinfo=UTC)
 DELAYED = 5
-EARLY = "Nothing on record yet. The day is still its own; let it arrive."
+EARLY = "Nothing on record yet. The day is still its own. Let it arrive."
 LATER = "A plain day, 7.6 h of sleep. Enough to stand on, nothing to prove."
-AGAIN = "A quiet day with 7.6 h of sleep. The ground holds; no need to prove it."
+AGAIN = "A quiet day with 7.6 h of sleep. The ground holds. No need to prove it."
 BY = " - Marcus Aurelius"
 QUOTE = '"The impediment to action advances action; what stands in the way becomes the way"' + BY
 BANK = '"The impediment to action advances action. What stands in the way becomes the way."' + BY
